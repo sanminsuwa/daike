@@ -4809,6 +4809,7 @@ function saveSwapRecords() {
 }
 
 function saveClassActivities() {
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
     try {
         localStorage.setItem(STORAGE_KEY_CLASS_ACTIVITIES, JSON.stringify(state.classActivities));
     } catch (e) {}
@@ -4817,6 +4818,7 @@ function saveClassActivities() {
 }
 
 function saveSettings() {
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
     if (typeof invalidateEnrichedRecordsCache === "function") invalidateEnrichedRecordsCache();
     try {
         localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(state.settings));
@@ -4825,6 +4827,7 @@ function saveSettings() {
 }
 
 function saveTeacherLimits() {
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
     if (typeof invalidateEnrichedRecordsCache === "function") invalidateEnrichedRecordsCache();
     try {
         localStorage.setItem(STORAGE_KEY_TEACHER_LIMITS, JSON.stringify(state.teacherLimits));
@@ -4833,6 +4836,7 @@ function saveTeacherLimits() {
 }
 
 function saveTeacherEmails() {
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
     try {
         localStorage.setItem(STORAGE_KEY_TEACHER_EMAILS, JSON.stringify(state.teacherEmails));
     } catch (e) {}
@@ -4858,6 +4862,7 @@ function getTeacherPassword(teacherName) {
 }
 
 function saveTeacherNoSub() {
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
     try {
         localStorage.setItem(STORAGE_KEY_TEACHER_NO_SUB, JSON.stringify(state.teacherNoSub));
     } catch (e) {}
@@ -4920,6 +4925,7 @@ function saveClassList() {
 }
 
 function saveClassGrades() {
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
     try {
         localStorage.setItem(STORAGE_KEY_CLASS_GRADES, JSON.stringify(state.classGrades));
     } catch (e) {}

@@ -2269,10 +2269,11 @@ body {
                 📩 教师请假审批 <span id="navLeavePendingBadge" style="display:none; background:#ef4444; color:#fff; border-radius:999px; padding:1px 7px; font-size:11px; font-weight:800; margin-left:4px;">0</span>
             </button>
             <button class="nav-tab admin-only-nav" data-target="tab-adjust">🔄 调课与班级活动调节</button>
+            <div class="admin-only-nav" style="flex-basis:100%; height:0;"></div>
+            <button class="nav-tab admin-only-nav" data-target="tab-timetable">📅 教师课表查询与编修</button>
             <button class="nav-tab admin-only-nav" data-target="tab-homeroom">🏫 各班班主任设定与查询</button>
             <button class="nav-tab admin-only-nav" data-target="tab-report">💰 每月请款与请假报表</button>
             <button class="nav-tab admin-only-nav" data-target="tab-settings">⚙️ 老师增删、密码、课表与顶限设定</button>
-            <button class="nav-tab admin-only-nav" data-target="tab-timetable">📅 教师课表查询与编修</button>
         </nav>
     </header>
 
@@ -2745,17 +2746,26 @@ body {
                     </div>
                 </div>
                 <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-primary" onclick="openPrintReportModal('all')">🖨️ 预览与打印官方标准报表 (4页模板)</button>
-                    <button type="button" class="btn btn-success" onclick="exportFullReportExcel()">📦 汇出标准 Excel 报表包 (.xlsx)</button>
-                    <button type="button" id="btnExportDailySubReasonTop" class="btn btn-primary" style="background:#0284c7;" onclick="exportDailySubReasonReportCSV()">📆 汇出【每日】代课老师与代课原因报表</button>
-                    <button type="button" id="btnExportMonthlySubReasonTop" class="btn btn-primary" style="background:#0f766e;" onclick="exportMonthlySubReasonReportCSV()">📅 汇出【每月】代课老师与代课原因报表</button>
-                    <button type="button" id="btnExportSubAllowance" class="btn btn-warning" onclick="exportSubAllowanceTemplateCSV()">📥 汇出【代课金】请款表 (Page 4)</button>
-                    <button type="button" class="btn btn-warning" style="background:#b45309;" onclick="exportSubRecordsTemplateCSV()">📥 汇出【代课金记录】流水表 (Page 2)</button>
-                    <button type="button" id="btnExportTeachingFee" class="btn btn-purple" onclick="exportTeachingFeeTemplateCSV()">📥 汇出【授课金】请款表 (Page 3)</button>
-                    <button type="button" class="btn btn-purple" style="background:#6d28d9;" onclick="exportTeachingRecordsTemplateCSV()">📥 汇出【授课金记录】流水表 (Page 1)</button>
-                    <button type="button" id="btnExportLeaveReport" class="btn btn-outline-primary" onclick="exportLeaveReportCSV()">📥 汇出每月【老师请假统计报表】</button>
-                    <button type="button" id="btnExportMonthlySummary" class="btn btn-outline-primary" onclick="exportMonthlySummaryCSV()">📥 汇出全校节数总表</button>
-                    <button type="button" id="btnExportMonthlyDetails" class="btn btn-outline-primary" onclick="exportMonthlyDetailsCSV()">📥 汇出明细流水账</button>
+                    <button type="button" class="btn btn-primary" onclick="openPrintReportModal('all')">🖨️ 预览与打印每月代课与授课记录和请款单</button>
+                    <button type="button" class="btn btn-primary" style="background:#0f766e; border-color:#0f766e;" onclick="openPrintReportModal('base_overload')">🖨️ 预览与打印每月教师超节津贴</button>
+                    <button type="button" class="btn btn-primary" style="background:#7c3aed; border-color:#7c3aed;" onclick="openPrintReportModal('part_time')">🖨️ 预览与打印每月兼职教师每月请款单</button>
+                    <div style="display:inline-flex; gap:6px; align-items:center; background:#f8fafc; padding:4px 8px; border:1px solid #cbd5e1; border-radius:8px; flex-wrap:wrap;">
+                        <select id="reportExportSelect" class="form-select form-input-sm" style="min-width:270px; font-weight:600;">
+                            <option value="full_excel">📦 汇出标准 Excel 报表包 (.xlsx)</option>
+                            <option value="daily_reason">📆 汇出【每日】代课老师与代课原因报表 (CSV)</option>
+                            <option value="monthly_reason">📅 汇出【每月】代课老师与代课原因报表 (CSV)</option>
+                            <option value="sub_allowance">📥 汇出【代课金】请款表 (Page 4)</option>
+                            <option value="sub_records">📥 汇出【代课金记录】流水表 (Page 2)</option>
+                            <option value="teaching_fee">📥 汇出【授课金】请款表 (Page 3)</option>
+                            <option value="teaching_records">📥 汇出【授课金记录】流水表 (Page 1)</option>
+                            <option value="leave_report">📥 汇出每月【老师请假统计报表】</option>
+                            <option value="monthly_summary">📥 汇出全校节数总表</option>
+                            <option value="monthly_details">📥 汇出明细流水账</option>
+                            <option value="base_overload">💵 汇出【每月份教师超节津贴申请】(RM87/节 Excel)</option>
+                            <option value="part_time">🧾 汇出【兼职老师每月请款单】Excel (.xlsx)</option>
+                        </select>
+                        <button type="button" class="btn btn-success btn-sm" onclick="executeSelectedReportExport()" style="font-weight:700; padding:7px 14px;">📥 汇出报表</button>
+                    </div>
                     <button type="button" id="btnClearMonthRecords" class="btn btn-outline-danger" onclick="clearMonthRecords()">🗑️ 清空本月记录</button>
                 </div>
             </div>
@@ -2771,6 +2781,8 @@ body {
                 <button class="sub-report-tab" data-subtarget="subpanel-all">📊 5. 每月全体老师代课节数总表 (全校科任)</button>
                 <button class="sub-report-tab" data-subtarget="subpanel-details">📝 6. 本月派代课与请假明细流水账</button>
                 <button class="sub-report-tab" data-subtarget="subpanel-annual">📅 7. 全学年总账与跨期多维检索中心 (70位老师历史随查随析)</button>
+                <button class="sub-report-tab" data-subtarget="subpanel-base-overload">💵 8. 每月份教师超节津贴 (RM87/节)</button>
+                <button class="sub-report-tab" data-subtarget="subpanel-part-time">🧾 9. 兼职老师每月请款单 (原周节数×津贴)</button>
             </div>
 
             <!-- Subpanel 1: 代课金总表 (ONLY payable teachers) -->
@@ -3204,6 +3216,68 @@ body {
                     </div>
                 </div>
             </div>
+            <!-- Subpanel 8: 每月份教师超节津贴 (RM87/节) -->
+            <div id="subpanel-base-overload" class="report-subpanel">
+                <div class="panel-card">
+                    <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <h3>💵 每月份教师超节津贴申请（每节 RM 87.00 · 原本任教节数 − 校方指定能任教节数）</h3>
+                            <p class="text-muted text-sm">系统自动抓取原本周节数超出校方指定顶限的老师（例如：超 5 节 × RM 87 = RM 435.00），亦可针对当月实际情况微调节数。</p>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetBaseOverloadOverridesForCurrentMonth()">🔄 恢复自动计算节数</button>
+                            <button type="button" class="btn btn-success btn-sm" onclick="exportBaseOverloadExcel()">📥 汇出 Excel (.xlsx)</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="openPrintReportModal('base_overload')">🖨️ 预览与打印《教师超节津贴申请》</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>序号</th>
+                                    <th>教师姓名</th>
+                                    <th>原本总任教节数</th>
+                                    <th>校方指定能任教节数</th>
+                                    <th>超节节数 (可微调)</th>
+                                    <th>单价 (RM/节)</th>
+                                    <th>总数 (RM)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="baseOverloadTbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <!-- Subpanel 9: 兼职老师每月请款单 -->
+            <div id="subpanel-part-time" class="report-subpanel">
+                <div class="panel-card">
+                    <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <h3>🧾 兼职老师每月请款单（原课表每周节数 × 兼职节数津贴额数）</h3>
+                            <p class="text-muted text-sm">自动列出在教师设定中勾选为「兼职」的老师，按【原课表每周节数 × 兼职每节津贴 (RM)】计算每月请款总额（亦可按当月实际节数微调）。</p>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetPartTimeOverridesForCurrentMonth()">🔄 恢复原课表周节数</button>
+                            <button type="button" class="btn btn-success btn-sm" onclick="exportPartTimeExcel()">📥 汇出 Excel (.xlsx)</button>
+                            <button type="button" class="btn btn-primary btn-sm" style="background:#7c3aed; border-color:#7c3aed;" onclick="openPrintReportModal('part_time')">🖨️ 预览与打印《兼职老师每月请款单》</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>序号</th>
+                                    <th>兼职教师姓名</th>
+                                    <th>原课表每周节数 (可微调)</th>
+                                    <th>兼职节数津贴 (RM/节)</th>
+                                    <th>总数 (RM)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="partTimeReportTbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <!-- TAB 3: Upload New Schedule & Teacher Weekly Limits Management -->
@@ -3324,6 +3398,23 @@ body {
                                         🚫 不可代课(兼职)
                                     </label>
                                 </div>
+                            <div class="control-group">
+                                <label>💼 职务性质 (正职 / 兼职)</label>
+                                <div style="display:flex; align-items:center; gap:10px; height:33px; background:#ffffff; padding:0 10px; border:1px solid #cbd5e1; border-radius:6px;">
+                                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#1d4ed8; margin:0;">
+                                        <input type="checkbox" id="newTeacherEmpFull" checked onchange="toggleNewTeacherEmploymentType('full')">
+                                        🏫 正职
+                                    </label>
+                                    <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#b45309; margin:0;">
+                                        <input type="checkbox" id="newTeacherEmpPart" onchange="toggleNewTeacherEmploymentType('part')">
+                                        ⏱️ 兼职
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="control-group" id="newTeacherPartTimeRateGroup">
+                                <label for="newTeacherPartTimeRate" style="color:#b45309;">💵 兼职每节津贴 (RM/节) *</label>
+                                <input type="number" id="newTeacherPartTimeRate" class="form-input form-input-sm" style="width:130px; border-color:#cbd5e1; background:#f8fafc;" min="0.01" step="0.5" placeholder="兼职必填(如35)" disabled>
+                            </div>
                             </div>
                             <div class="control-group" style="flex:1; min-width:180px;">
                                 <label for="newTeacherEmail">📧 老师 Email (选填)</label>
@@ -3407,7 +3498,7 @@ body {
                                 <th style="width:45px;">序号</th>
                                 <th>老师姓名 (可直接修改)</th>
                                 <th>任教科目 (可直接修改)</th>
-                                <th style="min-width:185px;">🙋 代课资格 (可代课 / 不可代课)</th>
+                                <th style="min-width:195px;">🙋 代课资格 &amp; 职务性质</th>
                                 <th>原课表每周节数</th>
                                 <th>每周课节顶限 (可单独修改)</th>
                                 <th>每周可免超节代课额度</th>
@@ -3703,6 +3794,8 @@ body {
                     <button type="button" class="btn btn-sm btn-outline-primary" id="btnPageSubLog" onclick="switchPrintPage('sub_log')">2. 代课金记录 (Page 2)</button>
                     <button type="button" class="btn btn-sm btn-outline-primary" id="btnPageTeachSum" onclick="switchPrintPage('teach_sum')">3. 授课金请款表 (Page 3)</button>
                     <button type="button" class="btn btn-sm btn-outline-primary" id="btnPageSubSum" onclick="switchPrintPage('sub_sum')">4. 代课金请款表 (Page 4)</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnPageBaseOverload" onclick="switchPrintPage('base_overload')">5. 教师超节津贴 (RM87)</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnPagePartTime" onclick="switchPrintPage('part_time')">6. 兼职老师请款单</button>
                     <button type="button" class="btn btn-sm btn-primary active" id="btnPageAll" onclick="switchPrintPage('all')">📑 全部 4 页连印</button>
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -4336,6 +4429,7 @@ const STORAGE_KEY_TEACHER_PASSWORDS = "school_sub_teacher_passwords_v1";
 const STORAGE_KEY_LEAVE_APPLICATIONS = "school_sub_leave_apps_v1";
 const STORAGE_KEY_CURRENT_SESSION = "school_sub_current_session_v1";
 const STORAGE_KEY_TEACHER_NO_SUB = "school_sub_teacher_nosub_v1";
+const STORAGE_KEY_TEACHER_EMPLOYMENT = "school_sub_teacher_employment_v1";
 
 const DEFAULT_TEACHER_PASSWORD = "1234";
 
@@ -4438,6 +4532,7 @@ let state = {
     teacherEmails: {}, // teacherName -> email string
     teacherPasswords: {}, // teacherName -> personal login password string (defaults to "1234" if not set)
     teacherNoSub: {}, // teacherName -> true if part-time / excluded from being assigned as substitute teacher
+    teacherEmployment: {}, // teacherName -> { type: 'full_time' | 'part_time', ratePerPeriod: number }
     leaveApplications: [], // [{ id, teacher, date, dayOfWeek, dayName, leaveType, leaveScope, reason, classNote, periods: [{ periodKey, periodLabel, periodTime, subject, className }], status: 'pending' | 'dispatched' | 'rejected', adminNote, createdAt, updatedAt }]
     homeroomMap: {}, // className -> teacherName (e.g. "J1S": "心怡")
     classList: [], // ordered array of school class names (editable/renamable)
@@ -4469,6 +4564,8 @@ function loadState() {
         if (savedPasswords) state.teacherPasswords = JSON.parse(savedPasswords);
         const savedNoSub = localStorage.getItem(STORAGE_KEY_TEACHER_NO_SUB);
         if (savedNoSub) state.teacherNoSub = JSON.parse(savedNoSub);
+        const savedEmp = localStorage.getItem(STORAGE_KEY_TEACHER_EMPLOYMENT);
+        if (savedEmp) state.teacherEmployment = JSON.parse(savedEmp);
         const savedLeaveApps = localStorage.getItem(STORAGE_KEY_LEAVE_APPLICATIONS);
         if (savedLeaveApps) state.leaveApplications = JSON.parse(savedLeaveApps);
         const savedHomeroom = localStorage.getItem(STORAGE_KEY_HOMEROOM);
@@ -4641,6 +4738,12 @@ async function initEnterpriseStorage() {
             const idbNoSub = await idbGetKey(STORAGE_KEY_TEACHER_NO_SUB);
             if (idbNoSub && Object.keys(idbNoSub).length > Object.keys(state.teacherNoSub || {}).length) {
                 state.teacherNoSub = idbNoSub;
+                restoredFromIdb = true;
+            }
+
+            const idbEmp = await idbGetKey(STORAGE_KEY_TEACHER_EMPLOYMENT);
+            if (idbEmp && Object.keys(idbEmp).length > Object.keys(state.teacherEmployment || {}).length) {
+                state.teacherEmployment = idbEmp;
                 restoredFromIdb = true;
             }
 
@@ -4868,6 +4971,110 @@ function saveTeacherNoSub() {
     } catch (e) {}
     idbSaveKey(STORAGE_KEY_TEACHER_NO_SUB, state.teacherNoSub);
 }
+
+function saveTeacherEmployment() {
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
+    try {
+        localStorage.setItem(STORAGE_KEY_TEACHER_EMPLOYMENT, JSON.stringify(state.teacherEmployment));
+    } catch (e) {}
+    idbSaveKey(STORAGE_KEY_TEACHER_EMPLOYMENT, state.teacherEmployment);
+}
+
+function getTeacherEmploymentInfo(teacherName) {
+    const info = state.teacherEmployment && state.teacherEmployment[teacherName];
+    if (info && info.type === "part_time") {
+        return { type: "part_time", ratePerPeriod: Number(info.ratePerPeriod) || 0 };
+    }
+    return { type: "full_time", ratePerPeriod: 0 };
+}
+
+window.toggleNewTeacherEmploymentType = function(kind) {
+    const fullChk = document.getElementById("newTeacherEmpFull");
+    const partChk = document.getElementById("newTeacherEmpPart");
+    const rateInput = document.getElementById("newTeacherPartTimeRate");
+
+    if (kind === "part") {
+        if (partChk && partChk.checked) {
+            if (fullChk) fullChk.checked = false;
+            if (rateInput) {
+                rateInput.disabled = false;
+                rateInput.style.borderColor = "#f59e0b";
+                rateInput.style.background = "#fffbeb";
+                rateInput.focus();
+            }
+        } else {
+            if (fullChk) fullChk.checked = true;
+            if (rateInput) {
+                rateInput.disabled = true;
+                rateInput.style.borderColor = "#cbd5e1";
+                rateInput.style.background = "#f8fafc";
+            }
+        }
+    } else {
+        if (fullChk && fullChk.checked) {
+            if (partChk) partChk.checked = false;
+            if (rateInput) {
+                rateInput.disabled = true;
+                rateInput.style.borderColor = "#cbd5e1";
+                rateInput.style.background = "#f8fafc";
+            }
+        } else {
+            if (partChk) partChk.checked = true;
+            if (rateInput) {
+                rateInput.disabled = false;
+                rateInput.style.borderColor = "#f59e0b";
+                rateInput.style.background = "#fffbeb";
+                rateInput.focus();
+            }
+        }
+    }
+};
+
+window.setTeacherEmploymentType = function(teacherName, empType) {
+    if (!state.teacherEmployment) state.teacherEmployment = {};
+    if (empType === "part_time") {
+        const cur = getTeacherEmploymentInfo(teacherName);
+        const existingRate = cur.ratePerPeriod > 0 ? cur.ratePerPeriod : "";
+        state.teacherEmployment[teacherName] = { type: "part_time", ratePerPeriod: existingRate || 0 };
+        saveTeacherEmployment();
+        renderDataManageTab();
+        setTimeout(() => {
+            const safeId = `partRateInput_${encodeURIComponent(teacherName)}`;
+            const inp = document.getElementById(safeId);
+            if (inp) {
+                inp.focus();
+                inp.select();
+            }
+        }, 30);
+        if (!existingRate) {
+            showToast(`⚠️ 已勾选【${teacherName}】为兼职，请在旁边填写每节津贴额数 (RM/节)！`);
+        } else {
+            showToast(`✅ 已将【${teacherName}】设为兼职，每节津贴 RM ${Number(existingRate).toFixed(2)}`);
+        }
+    } else {
+        delete state.teacherEmployment[teacherName];
+        saveTeacherEmployment();
+        renderDataManageTab();
+        showToast(`✅ 已将【${teacherName}】设为正职`);
+    }
+};
+
+window.updateTeacherPartTimeRate = function(teacherName, valStr) {
+    const val = parseFloat(valStr);
+    if (isNaN(val) || val <= 0) {
+        alert(`❌ 【${teacherName}】已勾选兼职，必须填写大于 0 的节数津贴额数 (RM/节)！`);
+        setTimeout(() => {
+            const inp = document.getElementById(`partRateInput_${encodeURIComponent(teacherName)}`);
+            if (inp) inp.focus();
+        }, 30);
+        return;
+    }
+    if (!state.teacherEmployment) state.teacherEmployment = {};
+    state.teacherEmployment[teacherName] = { type: "part_time", ratePerPeriod: val };
+    saveTeacherEmployment();
+    renderDataManageTab();
+    showToast(`💵 已保存【${teacherName}】兼职节数津贴：RM ${val.toFixed(2)} / 节`);
+};
 
 function isTeacherNoSub(teacherName) {
     return Boolean(state.teacherNoSub && state.teacherNoSub[teacherName]);
@@ -5764,6 +5971,28 @@ function bindEvents() {
     bindReportBtn("btnExportMonthlySummary", exportMonthlySummaryCSV);
     bindReportBtn("btnExportMonthlyDetails", exportMonthlyDetailsCSV);
     bindReportBtn("btnClearMonthRecords", clearMonthRecords);
+
+    window.executeSelectedReportExport = function() {
+        const sel = document.getElementById("reportExportSelect");
+        const val = sel ? sel.value : "full_excel";
+        const exportMap = {
+            full_excel: () => typeof exportFullReportExcel === "function" && exportFullReportExcel(),
+            daily_reason: () => typeof exportDailySubReasonReportCSV === "function" && exportDailySubReasonReportCSV(),
+            monthly_reason: () => typeof exportMonthlySubReasonReportCSV === "function" && exportMonthlySubReasonReportCSV(),
+            sub_allowance: () => typeof exportSubAllowanceTemplateCSV === "function" && exportSubAllowanceTemplateCSV(),
+            sub_records: () => typeof exportSubRecordsTemplateCSV === "function" && exportSubRecordsTemplateCSV(),
+            teaching_fee: () => typeof exportTeachingFeeTemplateCSV === "function" && exportTeachingFeeTemplateCSV(),
+            teaching_records: () => typeof exportTeachingRecordsTemplateCSV === "function" && exportTeachingRecordsTemplateCSV(),
+            leave_report: () => typeof exportLeaveReportCSV === "function" && exportLeaveReportCSV(),
+            monthly_summary: () => typeof exportMonthlySummaryCSV === "function" && exportMonthlySummaryCSV(),
+            monthly_details: () => typeof exportMonthlyDetailsCSV === "function" && exportMonthlyDetailsCSV(),
+            base_overload: () => typeof exportBaseOverloadExcel === "function" && exportBaseOverloadExcel(),
+            part_time: () => typeof exportPartTimeExcel === "function" && exportPartTimeExcel()
+        };
+        if (exportMap[val]) {
+            exportMap[val]();
+        }
+    };
 
     // Timetable viewer select
     document.getElementById("timetableTeacherSelect").addEventListener("change", renderTeacherTimetable);
@@ -7619,6 +7848,12 @@ function renderMonthlyReport() {
         }).join("");
     }
 
+    if (typeof renderBaseOverloadPanel === "function") {
+        renderBaseOverloadPanel(monthStr);
+    }
+    if (typeof renderPartTimePanel === "function") {
+        renderPartTimePanel(monthStr);
+    }
     if (typeof renderSubReasonReportSection === "function") {
         renderSubReasonReportSection();
     }
@@ -7980,7 +8215,13 @@ window.printReportSheets = function() {
 };
 
 window.exportCurrentReportToExcel = function() {
-    exportFullReportExcel();
+    if (currentPrintReportTab === "base_overload") {
+        exportBaseOverloadExcel();
+    } else if (currentPrintReportTab === "part_time") {
+        exportPartTimeExcel();
+    } else {
+        exportFullReportExcel();
+    }
 };
 
 window.exportCurrentReportToCSV = function() {
@@ -7988,6 +8229,8 @@ window.exportCurrentReportToCSV = function() {
     else if (currentPrintReportTab === "sub_log") exportSubRecordsTemplateCSV();
     else if (currentPrintReportTab === "teach_sum") exportTeachingFeeTemplateCSV();
     else if (currentPrintReportTab === "sub_sum") exportSubAllowanceTemplateCSV();
+    else if (currentPrintReportTab === "base_overload") exportBaseOverloadExcel();
+    else if (currentPrintReportTab === "part_time") exportPartTimeExcel();
     else exportFullReportExcel();
 };
 
@@ -8001,6 +8244,8 @@ function renderPrintReportModalContent() {
         sub_log: "btnPageSubLog",
         teach_sum: "btnPageTeachSum",
         sub_sum: "btnPageSubSum",
+        base_overload: "btnPageBaseOverload",
+        part_time: "btnPagePartTime",
         all: "btnPageAll"
     };
     Object.keys(btnMap).forEach(k => {
@@ -8210,10 +8455,467 @@ function renderPrintReportModalContent() {
         container.innerHTML = page3Html;
     } else if (currentPrintReportTab === "sub_sum") {
         container.innerHTML = page4Html;
+    } else if (currentPrintReportTab === "base_overload") {
+        const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+        container.innerHTML = buildBaseOverloadPrintHtml(monthStr);
+    } else if (currentPrintReportTab === "part_time") {
+        const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+        container.innerHTML = buildPartTimePrintHtml(monthStr);
     } else {
         container.innerHTML = page1Html + page2Html + page3Html + page4Html;
     }
 }
+
+// ============================================================================
+// MONTHLY BASE OVERLOAD ALLOWANCE (每月份教师超节津贴申请 · RM 87.00 / 节)
+// ============================================================================
+
+const BASE_OVERLOAD_RATE_RM = 87;
+const STORAGE_KEY_BASE_OVERLOAD_OVERRIDES = "school_sub_base_overload_overrides_v1";
+
+function loadBaseOverloadOverrides() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY_BASE_OVERLOAD_OVERRIDES);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") return parsed;
+        }
+    } catch (e) {}
+    return {};
+}
+
+function saveBaseOverloadOverrides(map) {
+    try {
+        localStorage.setItem(STORAGE_KEY_BASE_OVERLOAD_OVERRIDES, JSON.stringify(map || {}));
+    } catch (e) {}
+    if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_BASE_OVERLOAD_OVERRIDES, map || {});
+}
+
+function getMonthlyBaseOverloadRows(monthStr) {
+    const overridesAll = loadBaseOverloadOverrides();
+    const monthOverrides = overridesAll[monthStr] || {};
+    const teacherNames = Object.keys(TEACHERS_DATA || {});
+    const rows = [];
+
+    teacherNames.forEach(name => {
+        const baseWeekly = getTeacherBaseWeeklyTotal(name);
+        const maxLimit = getTeacherMaxLimit(name);
+        const autoPeriods = Math.max(0, baseWeekly - maxLimit);
+        const hasOverride = monthOverrides[name] !== undefined && monthOverrides[name] !== null && monthOverrides[name] !== "";
+        const periods = hasOverride ? Math.max(0, parseFloat(monthOverrides[name]) || 0) : autoPeriods;
+
+        if (periods > 0 || autoPeriods > 0) {
+            rows.push({
+                name,
+                baseWeekly,
+                maxLimit,
+                autoPeriods,
+                periods,
+                isOverridden: hasOverride,
+                rate: BASE_OVERLOAD_RATE_RM,
+                amount: periods * BASE_OVERLOAD_RATE_RM
+            });
+        }
+    });
+
+    return rows;
+}
+
+window.updateBaseOverloadOverride = function(monthStr, teacherName, valStr) {
+    const val = parseFloat(valStr);
+    const overridesAll = loadBaseOverloadOverrides();
+    if (!overridesAll[monthStr]) overridesAll[monthStr] = {};
+    if (isNaN(val) || val < 0) {
+        delete overridesAll[monthStr][teacherName];
+    } else {
+        overridesAll[monthStr][teacherName] = val;
+    }
+    saveBaseOverloadOverrides(overridesAll);
+    renderBaseOverloadPanel(monthStr);
+    showToast(`✅ 已更新 ${teacherName} 老师 ${monthStr} 月超节津贴节数为 ${isNaN(val) ? "自动计算" : val + " 节"}`);
+};
+
+window.resetBaseOverloadOverridesForCurrentMonth = function() {
+    const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+    const overridesAll = loadBaseOverloadOverrides();
+    if (overridesAll[monthStr]) {
+        delete overridesAll[monthStr];
+        saveBaseOverloadOverrides(overridesAll);
+    }
+    renderBaseOverloadPanel(monthStr);
+    showToast(`🔄 已恢复 ${monthStr} 月所有教师超节津贴为系统自动计算（原本节数 − 校方指定节数）`);
+};
+
+function renderBaseOverloadPanel(monthStr) {
+    const tbody = document.getElementById("baseOverloadTbody");
+    if (!tbody) return;
+
+    const rows = getMonthlyBaseOverloadRows(monthStr);
+    const activeRows = rows.filter(r => r.periods > 0);
+    if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">${monthStr} 月份暂无原本任教节数超出校方指定顶限的老师</td></tr>`;
+        return;
+    }
+
+    const totalPeriods = activeRows.reduce((s, r) => s + r.periods, 0);
+    const totalAmount = activeRows.reduce((s, r) => s + r.amount, 0);
+
+    tbody.innerHTML = rows.map((r, i) => `
+        <tr class="${r.periods > 0 ? 'highlight-row' : ''}">
+            <td>${i + 1}</td>
+            <td><strong>${r.name}</strong></td>
+            <td>${r.baseWeekly} 节</td>
+            <td>${r.maxLimit} 节</td>
+            <td>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <input type="number" class="form-input form-input-sm" style="width:76px; font-weight:700;"
+                        value="${r.periods}" min="0" step="1"
+                        onchange="updateBaseOverloadOverride('${monthStr}', '${r.name}', this.value)">
+                    <span class="text-muted text-sm">节${r.isOverridden ? ' (已微调)' : ''}</span>
+                </div>
+            </td>
+            <td>RM ${BASE_OVERLOAD_RATE_RM.toFixed(2)}</td>
+            <td><span class="total-pill ${r.amount > 0 ? 'active-warn' : ''}">RM ${r.amount.toFixed(2)}</span></td>
+        </tr>
+    `).join("") + `
+        <tr style="background:#fffbeb; font-weight:700; border-top:2px solid #f59e0b;">
+            <td colspan="4" style="text-align:right;">合计（共 ${activeRows.length} 位老师）：</td>
+            <td><strong>${totalPeriods} 节</strong></td>
+            <td></td>
+            <td><span class="total-pill active-warn" style="font-size:14px;">RM ${totalAmount.toFixed(2)}</span></td>
+        </tr>
+    `;
+}
+
+function buildBaseOverloadPrintHtml(monthStr) {
+    const [yStr, mStr] = (monthStr || new Date().toISOString().slice(0, 7)).split("-");
+    const year = parseInt(yStr, 10) || new Date().getFullYear();
+    const monthNum = parseInt(mStr, 10) || (new Date().getMonth() + 1);
+    const shortYear = String(year).slice(-2);
+    const lastDay = new Date(year, monthNum, 0).getDate();
+
+    const rows = getMonthlyBaseOverloadRows(monthStr).filter(r => r.periods > 0);
+    const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
+
+    const rowsHtml = rows.length === 0
+        ? `<tr><td colspan="5" style="text-align:center; padding:18px; color:#666;">本月暂无超出校方指定顶限的教师记录</td></tr>`
+        : rows.map((r, idx) => `
+            <tr>
+                <td style="text-align:center;">${idx + 1}</td>
+                <td style="text-align:center;">${r.name}</td>
+                <td style="text-align:center;">${r.periods}</td>
+                <td style="border-right:none; text-align:left; padding-left:10px; width:44px;">RM</td>
+                <td style="border-left:none; text-align:right; padding-right:14px;">${r.amount.toFixed(2)}</td>
+            </tr>
+        `).join("");
+
+    return `
+        <div class="official-sheet-paper" style="font-family: 'SimSun', 'NSimSun', 'Microsoft YaHei', serif;">
+            <div style="text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 1px; margin-top: 10px;">
+                ${year}年 ${monthNum}月份教师超节津贴申请
+            </div>
+            <div style="text-align: center; font-size: 20px; font-weight: 800; margin-top: 6px; margin-bottom: 18px;">
+                超节津贴一节 RM ${BASE_OVERLOAD_RATE_RM.toFixed(2)}
+            </div>
+            <table class="official-table" style="width: 100%; border-collapse: collapse; font-size: 16px;">
+                <thead>
+                    <tr>
+                        <th style="width: 14%; text-align:center;">序号</th>
+                        <th style="width: 28%; text-align:center;">教师姓名</th>
+                        <th style="width: 20%; text-align:center;">节数</th>
+                        <th colspan="2" style="width: 38%; text-align:center;">总数</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml}
+                    <tr>
+                        <td style="border:none;"></td>
+                        <td style="border:none;"></td>
+                        <td style="border:none;"></td>
+                        <td style="border:none; text-align:left; padding-left:10px; font-size:17px; font-weight:700;">RM</td>
+                        <td style="border:none; border-bottom: 3px double #000; text-align:right; padding-right:14px; font-size:17px; font-weight:700;">${totalAmount.toFixed(2)}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div style="margin-top: 12px; font-size: 13px;">
+                *记录至1/${monthNum}-${lastDay}/${monthNum}/${shortYear}
+            </div>
+            <div style="margin-top: 32px; font-size: 20px; font-weight: 700;">
+                教务处：____________________
+            </div>
+        </div>
+    `;
+}
+
+window.exportBaseOverloadExcel = function() {
+    const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+    const [yStr, mStr] = monthStr.split("-");
+    const year = parseInt(yStr, 10) || new Date().getFullYear();
+    const monthNum = parseInt(mStr, 10) || (new Date().getMonth() + 1);
+    const shortYear = String(year).slice(-2);
+    const lastDay = new Date(year, monthNum, 0).getDate();
+
+    const rows = getMonthlyBaseOverloadRows(monthStr).filter(r => r.periods > 0);
+    const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
+
+    if (typeof XLSX === "undefined") {
+        let csv = `\uFEFF${year}年 ${monthNum}月份教师超节津贴申请\n超节津贴一节 RM ${BASE_OVERLOAD_RATE_RM.toFixed(2)}\n序号,教师姓名,节数,币别,总数\n`;
+        rows.forEach((r, idx) => {
+            csv += `${idx + 1},"${r.name}",${r.periods},RM,${r.amount.toFixed(2)}\n`;
+        });
+        csv += `,,,RM,${totalAmount.toFixed(2)}\n*记录至1/${monthNum}-${lastDay}/${monthNum}/${shortYear}\n`;
+        downloadCSV(csv, `${year}年${monthNum}月份教师超节津贴申请.csv`);
+        showToast(`📥 已汇出 ${year}年${monthNum}月份教师超节津贴申请 (CSV)`);
+        return;
+    }
+
+    const aoa = [
+        [`${year}年 ${monthNum}月份教师超节津贴申请`],
+        [`超节津贴一节 RM ${BASE_OVERLOAD_RATE_RM.toFixed(2)}`],
+        [],
+        ["序号", "教师姓名", "节数", "币别", "总数"],
+        ...rows.map((r, idx) => [idx + 1, r.name, r.periods, "RM", Number(r.amount.toFixed(2))]),
+        ["", "", "", "RM", Number(totalAmount.toFixed(2))],
+        [],
+        [`*记录至1/${monthNum}-${lastDay}/${monthNum}/${shortYear}`],
+        [],
+        ["教务处：____________________"]
+    ];
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!merges"] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } },
+        { s: { r: 3, c: 3 }, e: { r: 3, c: 4 } }
+    ];
+    ws["!cols"] = [{ wch: 8 }, { wch: 16 }, { wch: 10 }, { wch: 6 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, ws, "教师超节津贴申请");
+    XLSX.writeFile(wb, `${year}年${monthNum}月份教师超节津贴申请.xlsx`);
+    showToast(`🎉 已汇出【${year}年 ${monthNum}月份教师超节津贴申请】Excel 报表！`);
+};
+
+// ============================================================================
+// MONTHLY PART-TIME TEACHER ALLOWANCE CLAIM (兼职老师每月请款单 · 原周节数 × 兼职津贴)
+// ============================================================================
+
+const STORAGE_KEY_PART_TIME_OVERRIDES = "school_sub_part_time_overrides_v1";
+
+function loadPartTimeOverrides() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY_PART_TIME_OVERRIDES);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") return parsed;
+        }
+    } catch (e) {}
+    return {};
+}
+
+function savePartTimeOverrides(map) {
+    try {
+        localStorage.setItem(STORAGE_KEY_PART_TIME_OVERRIDES, JSON.stringify(map || {}));
+    } catch (e) {}
+    if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_PART_TIME_OVERRIDES, map || {});
+}
+
+function getMonthlyPartTimeRows(monthStr) {
+    const overridesAll = loadPartTimeOverrides();
+    const monthOverrides = overridesAll[monthStr] || {};
+    const teacherNames = Object.keys(TEACHERS_DATA || {}).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
+    const rows = [];
+
+    teacherNames.forEach(name => {
+        const emp = getTeacherEmploymentInfo(name);
+        if (emp.type !== "part_time") return;
+
+        const baseWeekly = Number(TEACHERS_DATA[name]?.weeklyTotal) || 0;
+        const hasOverride = monthOverrides[name] !== undefined && monthOverrides[name] !== null && monthOverrides[name] !== "";
+        const periods = hasOverride ? Math.max(0, parseFloat(monthOverrides[name]) || 0) : baseWeekly;
+        const rate = Number(emp.ratePerPeriod) || 0;
+        const amount = periods * rate;
+
+        rows.push({
+            name,
+            baseWeekly,
+            periods,
+            isOverridden: hasOverride,
+            rate,
+            amount
+        });
+    });
+
+    return rows;
+}
+
+window.updatePartTimePeriodOverride = function(monthStr, teacherName, valStr) {
+    const val = parseFloat(valStr);
+    const overridesAll = loadPartTimeOverrides();
+    if (!overridesAll[monthStr]) overridesAll[monthStr] = {};
+    if (isNaN(val) || val < 0) {
+        delete overridesAll[monthStr][teacherName];
+    } else {
+        overridesAll[monthStr][teacherName] = val;
+    }
+    savePartTimeOverrides(overridesAll);
+    renderPartTimePanel(monthStr);
+    showToast(`✅ 已更新兼职老师【${teacherName}】${monthStr} 月请款节数为 ${isNaN(val) ? "原课表周节数" : val + " 节"}`);
+};
+
+window.resetPartTimeOverridesForCurrentMonth = function() {
+    const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+    const overridesAll = loadPartTimeOverrides();
+    if (overridesAll[monthStr]) {
+        delete overridesAll[monthStr];
+        savePartTimeOverrides(overridesAll);
+    }
+    renderPartTimePanel(monthStr);
+    showToast(`🔄 已恢复 ${monthStr} 月兼职老师节数为原课表每周节数`);
+};
+
+function renderPartTimePanel(monthStr) {
+    const tbody = document.getElementById("partTimeReportTbody");
+    if (!tbody) return;
+
+    const rows = getMonthlyPartTimeRows(monthStr);
+    if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">尚未在「⚙️ 老师增删、密码、课表与顶限设定」中勾选任何「兼职」老师</td></tr>`;
+        return;
+    }
+
+    const totalPeriods = rows.reduce((s, r) => s + r.periods, 0);
+    const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
+
+    tbody.innerHTML = rows.map((r, i) => `
+        <tr class="${r.amount > 0 ? 'highlight-row-purple' : ''}">
+            <td>${i + 1}</td>
+            <td><strong>${r.name}</strong></td>
+            <td>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <input type="number" class="form-input form-input-sm" style="width:78px; font-weight:700;"
+                        value="${r.periods}" min="0" step="1"
+                        onchange="updatePartTimePeriodOverride('${monthStr}', '${r.name}', this.value)">
+                    <span class="text-muted text-sm">节${r.isOverridden ? ` (原${r.baseWeekly}节·已微调)` : ''}</span>
+                </div>
+            </td>
+            <td>RM ${r.rate.toFixed(2)}</td>
+            <td><span class="total-pill ${r.amount > 0 ? 'active-purple' : ''}">RM ${r.amount.toFixed(2)}</span></td>
+        </tr>
+    `).join("") + `
+        <tr style="background:#f5f3ff; font-weight:700; border-top:2px solid #7c3aed;">
+            <td colspan="2" style="text-align:right;">合计（共 ${rows.length} 位兼职老师）：</td>
+            <td><strong>${totalPeriods} 节</strong></td>
+            <td></td>
+            <td><span class="total-pill active-purple" style="font-size:14px;">RM ${totalAmount.toFixed(2)}</span></td>
+        </tr>
+    `;
+}
+
+function buildPartTimePrintHtml(monthStr) {
+    const [yStr, mStr] = (monthStr || new Date().toISOString().slice(0, 7)).split("-");
+    const year = parseInt(yStr, 10) || new Date().getFullYear();
+    const monthNum = parseInt(mStr, 10) || (new Date().getMonth() + 1);
+    const shortYear = String(year).slice(-2);
+    const lastDay = new Date(year, monthNum, 0).getDate();
+
+    const rows = getMonthlyPartTimeRows(monthStr);
+    const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
+
+    const rowsHtml = rows.length === 0
+        ? `<tr><td colspan="6" style="text-align:center; padding:18px; color:#666;">暂未设定任何兼职教师记录</td></tr>`
+        : rows.map((r, idx) => `
+            <tr>
+                <td style="text-align:center;">${idx + 1}</td>
+                <td style="text-align:center;">${r.name}</td>
+                <td style="text-align:center;">${r.periods}</td>
+                <td style="text-align:center;">RM ${r.rate.toFixed(2)}</td>
+                <td style="border-right:none; text-align:left; padding-left:10px; width:44px;">RM</td>
+                <td style="border-left:none; text-align:right; padding-right:14px;">${r.amount.toFixed(2)}</td>
+            </tr>
+        `).join("");
+
+    return `
+        <div class="official-sheet-paper" style="font-family: 'SimSun', 'NSimSun', 'Microsoft YaHei', serif;">
+            <div style="text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 1px; margin-top: 10px; margin-bottom: 18px;">
+                ${year}年 ${monthNum}月份兼职教师津贴申请
+            </div>
+            <table class="official-table" style="width: 100%; border-collapse: collapse; font-size: 16px;">
+                <thead>
+                    <tr>
+                        <th style="width: 12%; text-align:center;">序号</th>
+                        <th style="width: 24%; text-align:center;">教师姓名</th>
+                        <th style="width: 14%; text-align:center;">节数</th>
+                        <th style="width: 18%; text-align:center;">单价/节</th>
+                        <th colspan="2" style="width: 32%; text-align:center;">总数</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${rowsHtml}
+                    <tr>
+                        <td style="border:none;"></td>
+                        <td style="border:none;"></td>
+                        <td style="border:none;"></td>
+                        <td style="border:none;"></td>
+                        <td style="border:none; text-align:left; padding-left:10px; font-size:17px; font-weight:700;">RM</td>
+                        <td style="border:none; border-bottom: 3px double #000; text-align:right; padding-right:14px; font-size:17px; font-weight:700;">${totalAmount.toFixed(2)}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div style="margin-top: 12px; font-size: 13px;">
+                *记录至1/${monthNum}-${lastDay}/${monthNum}/${shortYear}
+            </div>
+            <div style="margin-top: 32px; font-size: 20px; font-weight: 700;">
+                教务处：____________________
+            </div>
+        </div>
+    `;
+}
+
+window.exportPartTimeExcel = function() {
+    const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+    const [yStr, mStr] = monthStr.split("-");
+    const year = parseInt(yStr, 10) || new Date().getFullYear();
+    const monthNum = parseInt(mStr, 10) || (new Date().getMonth() + 1);
+    const shortYear = String(year).slice(-2);
+    const lastDay = new Date(year, monthNum, 0).getDate();
+
+    const rows = getMonthlyPartTimeRows(monthStr);
+    const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
+
+    if (typeof XLSX === "undefined") {
+        let csv = `\uFEFF${year}年 ${monthNum}月份兼职教师津贴申请\n序号,教师姓名,节数,单价(RM/节),币别,总数\n`;
+        rows.forEach((r, idx) => {
+            csv += `${idx + 1},"${r.name}",${r.periods},${r.rate.toFixed(2)},RM,${r.amount.toFixed(2)}\n`;
+        });
+        csv += `,,,,RM,${totalAmount.toFixed(2)}\n*记录至1/${monthNum}-${lastDay}/${monthNum}/${shortYear}\n`;
+        downloadCSV(csv, `${year}年${monthNum}月份兼职教师津贴申请.csv`);
+        showToast(`📥 已汇出 ${year}年${monthNum}月份兼职教师津贴申请 (CSV)`);
+        return;
+    }
+
+    const aoa = [
+        [`${year}年 ${monthNum}月份兼职教师津贴申请`],
+        [],
+        ["序号", "教师姓名", "节数", "单价(RM/节)", "币别", "总数"],
+        ...rows.map((r, idx) => [idx + 1, r.name, r.periods, Number(r.rate.toFixed(2)), "RM", Number(r.amount.toFixed(2))]),
+        ["", "", "", "", "RM", Number(totalAmount.toFixed(2))],
+        [],
+        [`*记录至1/${monthNum}-${lastDay}/${monthNum}/${shortYear}`],
+        [],
+        ["教务处：____________________"]
+    ];
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!merges"] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 5 } },
+        { s: { r: 2, c: 4 }, e: { r: 2, c: 5 } }
+    ];
+    ws["!cols"] = [{ wch: 8 }, { wch: 16 }, { wch: 10 }, { wch: 14 }, { wch: 6 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, ws, "兼职教师津贴申请");
+    XLSX.writeFile(wb, `${year}年${monthNum}月份兼职教师津贴申请.xlsx`);
+    showToast(`🎉 已汇出【${year}年 ${monthNum}月份兼职教师津贴申请】Excel 报表！`);
+};
 
 // ============================================================================
 // 15-in-1 A4 Notification Slips (调课、代课、授课通知单 - 白纸黑字剪裁版)
@@ -9766,6 +10468,16 @@ function addNewTeacher() {
 
     const canSubNoRadio = document.getElementById("newTeacherCanSubNo");
     const isNoSubSelected = Boolean(canSubNoRadio && canSubNoRadio.checked);
+    const isPartTimeSelected = Boolean(document.getElementById("newTeacherEmpPart")?.checked);
+    const partTimeRateEl = document.getElementById("newTeacherPartTimeRate");
+    const partTimeRateVal = parseFloat(partTimeRateEl?.value || "");
+
+    if (isPartTimeSelected && (isNaN(partTimeRateVal) || partTimeRateVal <= 0)) {
+        alert("❌ 勾选【兼职】时，必须填写大于 0 的节数津贴额数 (RM/节)！");
+        if (partTimeRateEl) partTimeRateEl.focus();
+        return;
+    }
+
     if (!state.teacherNoSub) state.teacherNoSub = {};
     if (isNoSubSelected) {
         state.teacherNoSub[name] = true;
@@ -9773,10 +10485,18 @@ function addNewTeacher() {
         delete state.teacherNoSub[name];
     }
 
+    if (!state.teacherEmployment) state.teacherEmployment = {};
+    if (isPartTimeSelected) {
+        state.teacherEmployment[name] = { type: "part_time", ratePerPeriod: partTimeRateVal };
+    } else {
+        delete state.teacherEmployment[name];
+    }
+
     saveTeachersData();
     saveTeacherLimits();
     saveTeacherEmails();
     saveTeacherNoSub();
+    saveTeacherEmployment();
 
     if (nameEl) nameEl.value = "";
     if (subjEl) subjEl.value = "";
@@ -9785,6 +10505,16 @@ function addNewTeacher() {
     if (emailEl) emailEl.value = "";
     const canSubYesRadio = document.getElementById("newTeacherCanSubYes");
     if (canSubYesRadio) canSubYesRadio.checked = true;
+    const empFullChk = document.getElementById("newTeacherEmpFull");
+    const empPartChk = document.getElementById("newTeacherEmpPart");
+    if (empFullChk) empFullChk.checked = true;
+    if (empPartChk) empPartChk.checked = false;
+    if (partTimeRateEl) {
+        partTimeRateEl.value = "";
+        partTimeRateEl.disabled = true;
+        partTimeRateEl.style.borderColor = "#cbd5e1";
+        partTimeRateEl.style.background = "#f8fafc";
+    }
 
     populateTeacherSelects();
     if (typeof populateAuthAndPortalTeacherSelects === "function") populateAuthAndPortalTeacherSelects();
@@ -9792,7 +10522,8 @@ function addNewTeacher() {
     renderDataManageTab();
     renderAll();
 
-    showToast(`🎉 已成功新增科任老师：【${name}】（${isNoSubSelected ? "🚫 兼职/不可排代课" : "✅ 可排代课"}，初始密码：${DEFAULT_TEACHER_PASSWORD}）！`);
+    const empDesc = isPartTimeSelected ? `兼职·RM ${partTimeRateVal}/节` : "正职";
+    showToast(`🎉 已成功新增科任老师：【${name}】（${empDesc} · ${isNoSubSelected ? "🚫 不可排代课" : "✅ 可排代课"}，初始密码：${DEFAULT_TEACHER_PASSWORD}）！`);
 }
 
 window.deleteTeacherFromSystem = function(teacherName) {
@@ -9806,6 +10537,7 @@ window.deleteTeacherFromSystem = function(teacherName) {
     delete state.teacherEmails[teacherName];
     if (state.teacherPasswords) delete state.teacherPasswords[teacherName];
     if (state.teacherNoSub) delete state.teacherNoSub[teacherName];
+    if (state.teacherEmployment) delete state.teacherEmployment[teacherName];
 
     Object.keys(state.homeroomMap).forEach(cls => {
         if (state.homeroomMap[cls] === teacherName) {
@@ -9822,6 +10554,7 @@ window.deleteTeacherFromSystem = function(teacherName) {
     saveTeacherEmails();
     saveTeacherPasswords();
     saveTeacherNoSub();
+    saveTeacherEmployment();
     saveHomeroomMap();
 
     populateTeacherSelects();
@@ -9998,6 +10731,8 @@ function renderDataManageTab() {
         const pwdVal = getTeacherPassword(name);
         const isCustomPwd = (pwdVal !== DEFAULT_TEACHER_PASSWORD);
         const noSub = isTeacherNoSub(name);
+        const empInfo = getTeacherEmploymentInfo(name);
+        const isPartTime = empInfo.type === "part_time";
         const isCustom = state.teacherLimits && state.teacherLimits[name] !== undefined && state.teacherLimits[name] !== "";
         const diff = limitVal - baseW;
 
@@ -10018,15 +10753,37 @@ function renderDataManageTab() {
                         onchange="updateTeacherSubjects('${name}', this.value)">
                 </td>
                 <td>
-                    <div style="display:inline-flex; align-items:center; gap:10px; background:${noSub ? '#fef2f2' : '#f0fdf4'}; border:1px solid ${noSub ? '#fecaca' : '#bbf7d0'}; padding:4px 10px; border-radius:8px;">
-                        <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#059669; margin:0;">
-                            <input type="checkbox" ${!noSub ? 'checked' : ''} onchange="setTeacherSubEligibility('${name}', true)">
-                            可代课
-                        </label>
-                        <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#dc2626; margin:0;">
-                            <input type="checkbox" ${noSub ? 'checked' : ''} onchange="setTeacherSubEligibility('${name}', false)">
-                            不可代课
-                        </label>
+                    <div style="display:flex; flex-direction:column; gap:5px; align-items:flex-start;">
+                        <div style="display:inline-flex; align-items:center; gap:10px; background:${noSub ? '#fef2f2' : '#f0fdf4'}; border:1px solid ${noSub ? '#fecaca' : '#bbf7d0'}; padding:4px 10px; border-radius:8px;">
+                            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#059669; margin:0;">
+                                <input type="checkbox" ${!noSub ? 'checked' : ''} onchange="setTeacherSubEligibility('${name}', true)">
+                                可代课
+                            </label>
+                            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#dc2626; margin:0;">
+                                <input type="checkbox" ${noSub ? 'checked' : ''} onchange="setTeacherSubEligibility('${name}', false)">
+                                不可代课
+                            </label>
+                        </div>
+                        <div style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; background:${isPartTime ? '#fffbeb' : '#eff6ff'}; border:1px solid ${isPartTime ? (empInfo.ratePerPeriod > 0 ? '#fcd34d' : '#ef4444') : '#bfdbfe'}; padding:4px 10px; border-radius:8px;">
+                            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#1d4ed8; margin:0;">
+                                <input type="checkbox" ${!isPartTime ? 'checked' : ''} onchange="setTeacherEmploymentType('${name}', 'full_time')">
+                                正职
+                            </label>
+                            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#b45309; margin:0;">
+                                <input type="checkbox" ${isPartTime ? 'checked' : ''} onchange="setTeacherEmploymentType('${name}', 'part_time')">
+                                兼职
+                            </label>
+                            <span style="display:inline-flex; align-items:center; gap:3px; font-size:12px; opacity:${isPartTime ? '1' : '0.45'};">
+                                <span style="color:#b45309; font-weight:700;">RM</span>
+                                <input type="number" id="partRateInput_${encodeURIComponent(name)}" class="form-input form-input-sm"
+                                    style="width:68px; font-weight:700; border-color:${isPartTime ? (empInfo.ratePerPeriod > 0 ? '#f59e0b' : '#ef4444') : '#cbd5e1'}; background:${isPartTime ? '#ffffff' : '#f8fafc'}; padding:2px 6px;"
+                                    value="${isPartTime && empInfo.ratePerPeriod > 0 ? empInfo.ratePerPeriod : ''}"
+                                    placeholder="${isPartTime ? '必填*' : '津贴'}" min="0.01" step="0.5"
+                                    ${isPartTime ? 'required' : 'disabled'}
+                                    onchange="updateTeacherPartTimeRate('${name}', this.value)">
+                                <span class="text-muted">/节</span>
+                            </span>
+                        </div>
                     </div>
                 </td>
                 <td>
@@ -10078,8 +10835,33 @@ function renderDataManageTab() {
     }).join("");
 }
 
+function verifyPasswordResetAuth(actionDesc) {
+    const input = prompt(
+        `🔒【教务处安全验证】\n\n${actionDesc}\n请输入教务处管理员验证密码以继续：`,
+        ""
+    );
+    if (input === null) {
+        showToast("ℹ️ 已取消密码重置操作");
+        return false;
+    }
+    if (input.trim() !== JIAOWUCHU_PAGE_PASSWORD) {
+        alert("❌ 验证密码错误，无法修改或重置老师密码！");
+        showToast("❌ 验证密码错误");
+        return false;
+    }
+    return true;
+}
+
 window.updateSingleTeacherPassword = function(teacherName, newPwdStr) {
     const clean = (newPwdStr || "").trim() || DEFAULT_TEACHER_PASSWORD;
+    const currentPwd = getTeacherPassword(teacherName);
+    if (clean === currentPwd) return;
+
+    if (!verifyPasswordResetAuth(`确定要将【${teacherName}】老师的个人登录密码修改为「${clean}」吗？`)) {
+        renderDataManageTab();
+        return;
+    }
+
     if (!state.teacherPasswords) state.teacherPasswords = {};
     state.teacherPasswords[teacherName] = clean;
     saveTeacherPasswords();
@@ -10088,6 +10870,9 @@ window.updateSingleTeacherPassword = function(teacherName, newPwdStr) {
 };
 
 window.resetSingleTeacherPassword = function(teacherName) {
+    if (!verifyPasswordResetAuth(`确定要将【${teacherName}】老师的个人登录密码重置为初始密码 ${DEFAULT_TEACHER_PASSWORD} 吗？`)) {
+        return;
+    }
     if (!state.teacherPasswords) state.teacherPasswords = {};
     state.teacherPasswords[teacherName] = DEFAULT_TEACHER_PASSWORD;
     saveTeacherPasswords();
@@ -10096,6 +10881,9 @@ window.resetSingleTeacherPassword = function(teacherName) {
 };
 
 window.batchResetAllTeacherPasswordsPrompt = function() {
+    if (!verifyPasswordResetAuth("批量设定/重置全体老师的个人登录密码需要教务处验证。")) {
+        return;
+    }
     const newDefault = prompt(
         `🔑【批量设定全体老师初始登录密码】\n\n请输入要为全体老师统一设定的登录密码（默认推荐 1234）：\n（注：确定后所有老师的登录密码将统一更新为此密码）`,
         DEFAULT_TEACHER_PASSWORD
@@ -10966,6 +11754,7 @@ function buildFullBackupObject(customLabel) {
         leaveApplications: state.leaveApplications || [],
         teacherPasswords: state.teacherPasswords || {},
         teacherNoSub: state.teacherNoSub || {},
+        teacherEmployment: state.teacherEmployment || {},
         teacherLimits: state.teacherLimits || {},
         teacherEmails: state.teacherEmails || {},
         homeroomMap: state.homeroomMap || {},
@@ -14995,6 +15784,7 @@ function buildLanSyncPayload(timestampOverride) {
         teacherEmails: state.teacherEmails || {},
         teacherPasswords: state.teacherPasswords || {},
         teacherNoSub: state.teacherNoSub || {},
+        teacherEmployment: state.teacherEmployment || {},
         leaveApplications: state.leaveApplications || [],
         deletedAppIds: getDeletedLeaveAppIds(),
         deletedAdminIds: getDeletedAdminItemIds(),
@@ -15172,6 +15962,11 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
                 state.teacherNoSub = serverData.teacherNoSub;
                 try { localStorage.setItem(STORAGE_KEY_TEACHER_NO_SUB, JSON.stringify(state.teacherNoSub)); } catch (e) {}
                 idbSaveKey(STORAGE_KEY_TEACHER_NO_SUB, state.teacherNoSub);
+            }
+            if (serverData.teacherEmployment && typeof serverData.teacherEmployment === "object") {
+                state.teacherEmployment = serverData.teacherEmployment;
+                try { localStorage.setItem(STORAGE_KEY_TEACHER_EMPLOYMENT, JSON.stringify(state.teacherEmployment)); } catch (e) {}
+                idbSaveKey(STORAGE_KEY_TEACHER_EMPLOYMENT, state.teacherEmployment);
             }
             if (serverData.teacherEmails && typeof serverData.teacherEmails === "object" && Object.keys(serverData.teacherEmails).length > 0) {
                 state.teacherEmails = { ...(state.teacherEmails || {}), ...serverData.teacherEmails };

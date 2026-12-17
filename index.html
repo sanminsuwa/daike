@@ -2767,6 +2767,7 @@ body {
                         <button type="button" class="btn btn-success btn-sm" onclick="executeSelectedReportExport()" style="font-weight:700; padding:7px 14px;">📥 汇出报表</button>
                     </div>
                     <button type="button" id="btnClearMonthRecords" class="btn btn-outline-danger" onclick="clearMonthRecords()">🗑️ 清空本月记录</button>
+                    <button type="button" id="btnClearAllLeaveRecords" class="btn btn-outline-danger" onclick="clearAllLeaveAndSubRecords()">🗑️ 清空全部请假与代课记录</button>
                 </div>
             </div>
 
@@ -9427,6 +9428,10 @@ function clearMonthRecords() {
         return;
     }
 
+    if (typeof markAdminItemDeleted === "function") {
+        matchRecs.forEach(r => { if (r.id) markAdminItemDeleted(r.id); });
+        matchLeaves.forEach(e => { if (e.id) markAdminItemDeleted(e.id); });
+    }
     state.records = (state.records || []).filter(r => getRecMonth(r) !== monthStr);
     state.leaveEvents = (state.leaveEvents || []).filter(e => getRecMonth(e) !== monthStr);
     saveRecords();
@@ -9434,9 +9439,46 @@ function clearMonthRecords() {
     resetDraftForCurrentTeacher();
     renderAll();
     renderMonthlyReport();
+    if (typeof pushStateToCloudServer === "function") {
+        pushStateToCloudServer(true);
+    }
     showToast(`🗑️ 已成功清空 ${monthStr} 月份的所有请假与代课记录（共清理 ${matchRecs.length} 节代课记录）`);
 }
 window.clearMonthRecords = clearMonthRecords;
+
+window.clearAllLeaveAndSubRecords = async function() {
+    const totalRecs = (state.records || []).length;
+    const totalLeaves = (state.leaveEvents || []).length;
+    const totalApps = (state.leaveApplications || []).length;
+    if (!confirmSystemDeletion(`确定要彻底清空系统中【全部月份】的所有请假与代课记录（共 ${totalRecs} 节代课记录、${totalLeaves} 笔请假登记、${totalApps} 笔教师线上请假申请）吗？\n\n（注：教师课表、班主任与顶限设定仍会保留，此操作不可撤销）`)) {
+        return;
+    }
+
+    if (typeof markAdminItemDeleted === "function") {
+        (state.records || []).forEach(r => { if (r.id) markAdminItemDeleted(r.id); });
+        (state.leaveEvents || []).forEach(e => { if (e.id) markAdminItemDeleted(e.id); });
+    }
+    if (typeof markLeaveAppDeleted === "function") {
+        (state.leaveApplications || []).forEach(a => { if (a.id) markLeaveAppDeleted(a.id); });
+    }
+
+    state.records = [];
+    state.leaveEvents = [];
+    state.leaveApplications = [];
+    saveRecords();
+    saveLeaveEvents();
+    saveLeaveApplications();
+    resetDraftForCurrentTeacher();
+    renderAll();
+    renderMonthlyReport();
+    if (typeof renderAdminLeaveApprovalTab === "function") renderAdminLeaveApprovalTab();
+    if (typeof renderTeacherPortalHistory === "function") renderTeacherPortalHistory();
+
+    if (typeof pushStateToCloudServer === "function") {
+        await pushStateToCloudServer(true);
+    }
+    showToast("🗑️ 已彻底清空本地与云端的全部请假与代课记录！");
+};
 
 // ============================================================================
 // FEATURE 7: 全学年总账与跨期多维检索中心 (70位老师全年历史随时查阅)

@@ -1153,12 +1153,15 @@ body {
     gap: 8px;
 }
 
-/* Official Print & Preview Report Styles */
+/* Official Print & Preview Report Styles (A4 Standard: 210mm x 297mm) */
 .official-sheet-paper {
     background: #ffffff;
-    max-width: 780px;
-    margin: 0 auto 28px auto;
-    padding: 38px 44px;
+    width: 210mm;
+    max-width: 100%;
+    min-height: 297mm;
+    margin: 0 auto 24px auto;
+    padding: 15mm 14mm;
+    box-sizing: border-box;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
     border-radius: 4px;
     font-family: "SimSun", "Songti SC", "STSong", "Microsoft YaHei", serif;
@@ -1427,11 +1430,40 @@ body {
     body.printing-report .official-sheet-paper {
         box-shadow: none !important;
         border: none !important;
-        margin: 0 !important;
-        padding: 15mm 12mm !important;
+        margin: 0 auto !important;
+        padding: 10mm 8mm !important;
         width: 100% !important;
-        max-width: 100% !important;
+        max-width: 200mm !important;
+        min-height: auto !important;
+        box-sizing: border-box !important;
         background: #ffffff !important;
+        page-break-after: always !important;
+        break-after: page !important;
+    }
+
+    body.printing-report .official-sheet-paper:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+    }
+
+    body.printing-report .official-table {
+        width: 100% !important;
+        page-break-inside: auto !important;
+    }
+
+    body.printing-report .official-table thead {
+        display: table-header-group !important;
+    }
+
+    body.printing-report .official-table tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    body.printing-report .official-table th,
+    body.printing-report .official-table td {
+        word-break: break-word !important;
+        overflow-wrap: break-word !important;
     }
 
     /* ----------------------------------------------------------------------
@@ -1483,10 +1515,13 @@ body {
         box-shadow: none !important;
         border: none !important;
         margin: 0 auto !important;
-        padding: 8mm 4mm !important;
+        padding: 6mm 4mm !important;
         width: 100% !important;
-        max-width: 100% !important;
+        max-width: 285mm !important;
+        box-sizing: border-box !important;
         background: #ffffff !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
     }
 
     .print-page-break {
@@ -1501,9 +1536,9 @@ body {
 .daily-grid-sheet-paper {
     background: #ffffff;
     width: 100%;
-    max-width: 330mm;
+    max-width: 297mm;
     margin: 0 auto;
-    padding: 12mm 8mm 12mm 8mm;
+    padding: 10mm 8mm 10mm 8mm;
     box-shadow: 0 3px 12px rgba(0, 0, 0, 0.12);
     border: 1px solid #cbd5e1;
     box-sizing: border-box;
@@ -2724,6 +2759,7 @@ body {
                                 <th style="width:55px;">序号</th>
                                 <th style="width:140px;">班级名称 (可直接修改)</th>
                                 <th style="width:130px;">年段 (可直接修改)</th>
+                                <th style="width:105px;">班级人数</th>
                                 <th style="width:220px;">班主任设定 / 选择</th>
                                 <th>班主任任教科目与原周节数</th>
                                 <th>晨读安排状态 (周一至周五 8:00～8:20)</th>
@@ -2749,6 +2785,7 @@ body {
                     <button type="button" class="btn btn-primary" onclick="openPrintReportModal('all')">🖨️ 预览与打印每月代课与授课记录和请款单</button>
                     <button type="button" class="btn btn-primary" style="background:#0f766e; border-color:#0f766e;" onclick="openPrintReportModal('base_overload')">🖨️ 预览与打印每月教师超节津贴</button>
                     <button type="button" class="btn btn-primary" style="background:#7c3aed; border-color:#7c3aed;" onclick="openPrintReportModal('part_time')">🖨️ 预览与打印每月兼职教师每月请款单</button>
+                    <button type="button" class="btn btn-primary" style="background:#0369a1; border-color:#0369a1;" onclick="openPrintReportModal('xiaohua')">🖨️ 预览与打印每月晓华老师报表</button>
                     <div style="display:inline-flex; gap:6px; align-items:center; background:#f8fafc; padding:4px 8px; border:1px solid #cbd5e1; border-radius:8px; flex-wrap:wrap;">
                         <select id="reportExportSelect" class="form-select form-input-sm" style="min-width:270px; font-weight:600;">
                             <option value="full_excel">📦 汇出标准 Excel 报表包 (.xlsx)</option>
@@ -2763,6 +2800,7 @@ body {
                             <option value="monthly_details">📥 汇出明细流水账</option>
                             <option value="base_overload">💵 汇出【每月份教师超节津贴申请】(RM87/节 Excel)</option>
                             <option value="part_time">🧾 汇出【兼职老师每月请款单】Excel (.xlsx)</option>
+                            <option value="xiaohua">💻 汇出【周晓华老师任教节数报表】Excel (.xlsx)</option>
                         </select>
                         <button type="button" class="btn btn-success btn-sm" onclick="executeSelectedReportExport()" style="font-weight:700; padding:7px 14px;">📥 汇出报表</button>
                     </div>
@@ -2784,6 +2822,7 @@ body {
                 <button class="sub-report-tab" data-subtarget="subpanel-annual">📅 7. 全学年总账与跨期多维检索中心 (70位老师历史随查随析)</button>
                 <button class="sub-report-tab" data-subtarget="subpanel-base-overload">💵 8. 每月份教师超节津贴 (RM87/节)</button>
                 <button class="sub-report-tab" data-subtarget="subpanel-part-time">🧾 9. 兼职老师每月请款单 (原周节数×津贴)</button>
+                <button class="sub-report-tab" data-subtarget="subpanel-xiaohua">💻 10. 周晓华老师任教节数报表</button>
             </div>
 
             <!-- Subpanel 1: 代课金总表 (ONLY payable teachers) -->
@@ -3277,6 +3316,23 @@ body {
                             <tbody id="partTimeReportTbody"></tbody>
                         </table>
                     </div>
+                </div>
+            </div>
+            <!-- Subpanel 10: 周晓华老师每月任教节数报表 -->
+            <div id="subpanel-xiaohua" class="report-subpanel">
+                <div class="panel-card">
+                    <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <h3>💻 周晓华老师每月任教节数报表（交书记处模板）</h3>
+                            <p class="text-muted text-sm">计算规则：除初三级外，其余年级按每周任教班级节数加总；初三级因 1 班同时上 2 门课，按「每月任教总节数 ÷ 2」计算。可填写各班人数（自动永久记忆）。</p>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetXiaohuaOverridesForCurrentMonth()">🔄 恢复课表自动计算</button>
+                            <button type="button" class="btn btn-success btn-sm" onclick="exportXiaohuaExcel()">📥 汇出 Excel (.xlsx)</button>
+                            <button type="button" class="btn btn-primary btn-sm" style="background:#0369a1; border-color:#0369a1;" onclick="openPrintReportModal('xiaohua')">🖨️ 预览与打印每月晓华老师报表</button>
+                        </div>
+                    </div>
+                    <div id="xiaohuaPanelBody" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap:18px; padding:14px;"></div>
                 </div>
             </div>
         </section>
@@ -3797,6 +3853,7 @@ body {
                     <button type="button" class="btn btn-sm btn-outline-primary" id="btnPageSubSum" onclick="switchPrintPage('sub_sum')">4. 代课金请款表 (Page 4)</button>
                     <button type="button" class="btn btn-sm btn-outline-primary" id="btnPageBaseOverload" onclick="switchPrintPage('base_overload')">5. 教师超节津贴 (RM87)</button>
                     <button type="button" class="btn btn-sm btn-outline-primary" id="btnPagePartTime" onclick="switchPrintPage('part_time')">6. 兼职老师请款单</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnPageXiaohua" onclick="switchPrintPage('xiaohua')">7. 晓华老师报表</button>
                     <button type="button" class="btn btn-sm btn-primary active" id="btnPageAll" onclick="switchPrintPage('all')">📑 全部 4 页连印</button>
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -4766,9 +4823,32 @@ async function initEnterpriseStorage() {
                 restoredFromIdb = true;
             }
 
+            const idbEmp = await idbGetKey(STORAGE_KEY_TEACHER_EMPLOYMENT);
+            if (idbEmp && Object.keys(idbEmp).length > Object.keys(state.teacherEmployment || {}).length) {
+                state.teacherEmployment = idbEmp;
+                try { localStorage.setItem(STORAGE_KEY_TEACHER_EMPLOYMENT, JSON.stringify(state.teacherEmployment)); } catch (e) {}
+                restoredFromIdb = true;
+            }
+
+            const idbOverload = await idbGetKey(STORAGE_KEY_BASE_OVERLOAD_OVERRIDES);
+            if (idbOverload && !localStorage.getItem(STORAGE_KEY_BASE_OVERLOAD_OVERRIDES)) {
+                try { localStorage.setItem(STORAGE_KEY_BASE_OVERLOAD_OVERRIDES, JSON.stringify(idbOverload)); } catch (e) {}
+            }
+
+            const idbPartTime = await idbGetKey(STORAGE_KEY_PART_TIME_OVERRIDES);
+            if (idbPartTime && !localStorage.getItem(STORAGE_KEY_PART_TIME_OVERRIDES)) {
+                try { localStorage.setItem(STORAGE_KEY_PART_TIME_OVERRIDES, JSON.stringify(idbPartTime)); } catch (e) {}
+            }
+
+            const idbXiaohua = await idbGetKey(STORAGE_KEY_XIAOHUA_CONFIG);
+            if (idbXiaohua && !localStorage.getItem(STORAGE_KEY_XIAOHUA_CONFIG)) {
+                try { localStorage.setItem(STORAGE_KEY_XIAOHUA_CONFIG, JSON.stringify(idbXiaohua)); } catch (e) {}
+            }
+
             const idbSched = await idbGetKey(STORAGE_KEY_CUSTOM_SCHEDULE);
             if (idbSched && Object.keys(idbSched).length >= 20 && !localStorage.getItem(STORAGE_KEY_CUSTOM_SCHEDULE)) {
                 TEACHERS_DATA = idbSched;
+                if (typeof sanitizeAllTeacherSubjects === "function") sanitizeAllTeacherSubjects(TEACHERS_DATA);
                 restoredFromIdb = true;
             }
 
@@ -4803,6 +4883,21 @@ async function initEnterpriseStorage() {
                 if (state.teacherEmails && Object.keys(state.teacherEmails).length > 0) idbSaveKey(STORAGE_KEY_TEACHER_EMAILS, state.teacherEmails);
                 if (state.teacherPasswords && Object.keys(state.teacherPasswords).length > 0) idbSaveKey(STORAGE_KEY_TEACHER_PASSWORDS, state.teacherPasswords);
                 if (state.teacherNoSub && Object.keys(state.teacherNoSub).length > 0) idbSaveKey(STORAGE_KEY_TEACHER_NO_SUB, state.teacherNoSub);
+                if (state.teacherEmployment && Object.keys(state.teacherEmployment).length > 0) idbSaveKey(STORAGE_KEY_TEACHER_EMPLOYMENT, state.teacherEmployment);
+                if (typeof loadBaseOverloadOverrides === "function") {
+                    const ov = loadBaseOverloadOverrides();
+                    if (ov && Object.keys(ov).length > 0) idbSaveKey(STORAGE_KEY_BASE_OVERLOAD_OVERRIDES, ov);
+                }
+                if (typeof loadPartTimeOverrides === "function") {
+                    const pt = loadPartTimeOverrides();
+                    if (pt && Object.keys(pt).length > 0) idbSaveKey(STORAGE_KEY_PART_TIME_OVERRIDES, pt);
+                }
+                if (typeof loadXiaohuaConfig === "function") {
+                    const xh = loadXiaohuaConfig();
+                    if (xh && (Object.keys(xh.classSizes || {}).length > 0 || Object.keys(xh.overrides || {}).length > 0)) {
+                        idbSaveKey(STORAGE_KEY_XIAOHUA_CONFIG, xh);
+                    }
+                }
                 if (Array.isArray(state.leaveApplications) && state.leaveApplications.length > 0) idbSaveKey(STORAGE_KEY_LEAVE_APPLICATIONS, state.leaveApplications);
                 if (state.homeroomMap && Object.keys(state.homeroomMap).length > 0) idbSaveKey(STORAGE_KEY_HOMEROOM, state.homeroomMap);
                 if (Array.isArray(state.classList) && state.classList.length > 0) idbSaveKey(STORAGE_KEY_CLASS_LIST, state.classList);
@@ -4952,6 +5047,9 @@ function getTeacherEmail(teacherName) {
 }
 
 function saveTeacherPasswords() {
+    if (typeof lastLocalPasswordWriteAt !== "undefined") {
+        lastLocalPasswordWriteAt = Date.now();
+    }
     try {
         localStorage.setItem(STORAGE_KEY_TEACHER_PASSWORDS, JSON.stringify(state.teacherPasswords));
     } catch (e) {}
@@ -5108,9 +5206,14 @@ function saveLeaveApplications() {
 }
 
 function touchAdminWriteTimestamp() {
-    const nowTs = Date.now();
+    const baseAdmin = (typeof lastLocalAdminWriteTimestamp !== "undefined" ? lastLocalAdminWriteTimestamp : 0) || 0;
+    const baseServer = (typeof lastAppliedServerTimestamp !== "undefined" ? lastAppliedServerTimestamp : 0) || 0;
+    const nowTs = Math.max(Date.now(), baseAdmin + 1, baseServer + 1);
     if (typeof lastLocalAdminWriteTimestamp !== "undefined") {
         lastLocalAdminWriteTimestamp = nowTs;
+    }
+    if (typeof hasPendingLocalAdminWrite !== "undefined") {
+        hasPendingLocalAdminWrite = true;
     }
     try { localStorage.setItem("school_sub_admin_updated_at_v1", String(nowTs)); } catch (e) {}
 }
@@ -5688,10 +5791,33 @@ function findSubstituteCandidates(absentTeacherName, dateStr, dayOfWeek, periodK
 
 // UI Rendering and Event Handlers
 
+function isIgnoredNonCourseSubject(subj) {
+    const norm = String(subj || "").replace(/\s+/g, "").trim();
+    return !norm || norm === "周/班/操" || norm === "周班操" || norm === "周" || norm === "班" || norm === "操";
+}
+
+function sanitizeAllTeacherSubjects(teachersMap) {
+    if (!teachersMap || typeof teachersMap !== "object") return false;
+    let changed = false;
+    Object.values(teachersMap).forEach(t => {
+        if (!t || !Array.isArray(t.subjects)) return;
+        const filtered = t.subjects.filter(s => !isIgnoredNonCourseSubject(s));
+        if (filtered.length !== t.subjects.length) {
+            t.subjects = filtered;
+            changed = true;
+        }
+    });
+    return changed;
+}
+
 function initApp() {
     const jsWarn = document.getElementById("jsNotRunningWarning");
     if (jsWarn) jsWarn.style.display = "none";
     loadState();
+    if (sanitizeAllTeacherSubjects(TEACHERS_DATA)) {
+        try { localStorage.setItem(STORAGE_KEY_CUSTOM_SCHEDULE, JSON.stringify(TEACHERS_DATA)); } catch (e) {}
+        if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_CUSTOM_SCHEDULE, TEACHERS_DATA);
+    }
     populateTeacherSelects();
     document.getElementById("dateInput").value = state.selectedDate;
     document.getElementById("daySelect").value = state.selectedDay;
@@ -5988,7 +6114,8 @@ function bindEvents() {
             monthly_summary: () => typeof exportMonthlySummaryCSV === "function" && exportMonthlySummaryCSV(),
             monthly_details: () => typeof exportMonthlyDetailsCSV === "function" && exportMonthlyDetailsCSV(),
             base_overload: () => typeof exportBaseOverloadExcel === "function" && exportBaseOverloadExcel(),
-            part_time: () => typeof exportPartTimeExcel === "function" && exportPartTimeExcel()
+            part_time: () => typeof exportPartTimeExcel === "function" && exportPartTimeExcel(),
+            xiaohua: () => typeof exportXiaohuaExcel === "function" && exportXiaohuaExcel()
         };
         if (exportMap[val]) {
             exportMap[val]();
@@ -7855,6 +7982,9 @@ function renderMonthlyReport() {
     if (typeof renderPartTimePanel === "function") {
         renderPartTimePanel(monthStr);
     }
+    if (typeof renderXiaohuaPanel === "function") {
+        renderXiaohuaPanel(monthStr);
+    }
     if (typeof renderSubReasonReportSection === "function") {
         renderSubReasonReportSection();
     }
@@ -8208,10 +8338,12 @@ window.switchPrintPage = function(targetPage) {
 
 window.printReportSheets = function() {
     document.body.classList.add("printing-report");
-    document.body.classList.remove("printing-slips");
+    document.body.classList.remove("printing-slips", "printing-daily-grid");
+    if (typeof setDynamicPrintOrientation === "function") setDynamicPrintOrientation("portrait");
     window.print();
     setTimeout(() => {
         document.body.classList.remove("printing-report");
+        if (typeof setDynamicPrintOrientation === "function") setDynamicPrintOrientation(null);
     }, 1200);
 };
 
@@ -8220,6 +8352,8 @@ window.exportCurrentReportToExcel = function() {
         exportBaseOverloadExcel();
     } else if (currentPrintReportTab === "part_time") {
         exportPartTimeExcel();
+    } else if (currentPrintReportTab === "xiaohua") {
+        exportXiaohuaExcel();
     } else {
         exportFullReportExcel();
     }
@@ -8232,6 +8366,7 @@ window.exportCurrentReportToCSV = function() {
     else if (currentPrintReportTab === "sub_sum") exportSubAllowanceTemplateCSV();
     else if (currentPrintReportTab === "base_overload") exportBaseOverloadExcel();
     else if (currentPrintReportTab === "part_time") exportPartTimeExcel();
+    else if (currentPrintReportTab === "xiaohua") exportXiaohuaExcel();
     else exportFullReportExcel();
 };
 
@@ -8247,6 +8382,7 @@ function renderPrintReportModalContent() {
         sub_sum: "btnPageSubSum",
         base_overload: "btnPageBaseOverload",
         part_time: "btnPagePartTime",
+        xiaohua: "btnPageXiaohua",
         all: "btnPageAll"
     };
     Object.keys(btnMap).forEach(k => {
@@ -8462,6 +8598,9 @@ function renderPrintReportModalContent() {
     } else if (currentPrintReportTab === "part_time") {
         const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
         container.innerHTML = buildPartTimePrintHtml(monthStr);
+    } else if (currentPrintReportTab === "xiaohua") {
+        const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+        container.innerHTML = buildXiaohuaPrintHtml(monthStr);
     } else {
         container.innerHTML = page1Html + page2Html + page3Html + page4Html;
     }
@@ -8720,6 +8859,140 @@ function savePartTimeOverrides(map) {
     if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_PART_TIME_OVERRIDES, map || {});
 }
 
+function getTeacherClassSubjectsSummary(teacherName, asHtml = false) {
+    const t = TEACHERS_DATA[teacherName];
+    if (!t) return "-";
+    const subjClassCountMap = new Map();
+    const subjNoClassCountMap = new Map();
+    const sched = t.schedule || {};
+    for (let d = 1; d <= 5; d++) {
+        const dSched = sched[d] || {};
+        Object.keys(dSched).forEach(pk => {
+            if (pk === "晨读") return;
+            const item = dSched[pk];
+            if (!item || !item.subject || item.isNonClassDuty || item.isLockedOutNoSub) return;
+            const subj = String(item.subject).trim();
+            const normSubj = subj.replace(/\s+/g, "");
+            if (isIgnoredNonCourseSubject(subj) || normSubj === "周会/班会" || normSubj === "晨读") return;
+            if (!subjClassCountMap.has(subj)) subjClassCountMap.set(subj, new Map());
+            const clsMap = subjClassCountMap.get(subj);
+            const clsTokens = item.className
+                ? String(item.className).split(/[;；,，+]+/).map(c => c.trim()).filter(Boolean)
+                : [];
+            if (clsTokens.length > 0) {
+                clsTokens.forEach(cls => {
+                    clsMap.set(cls, (clsMap.get(cls) || 0) + 1);
+                });
+            } else {
+                subjNoClassCountMap.set(subj, (subjNoClassCountMap.get(subj) || 0) + 1);
+            }
+        });
+    }
+    if (subjClassCountMap.size > 0) {
+        const lines = Array.from(subjClassCountMap.entries()).map(([subj, clsMap]) => {
+            const clsEntries = Array.from(clsMap.entries()).sort((a, b) =>
+                a[0].localeCompare(b[0], "zh-Hans-CN", { numeric: true })
+            );
+            if (clsEntries.length > 0) {
+                const details = clsEntries.map(([cls, cnt]) => `${cls}-${cnt}节`).join("、");
+                return `${subj}（${details}）`;
+            }
+            const noClsCnt = subjNoClassCountMap.get(subj) || 0;
+            return noClsCnt > 0 ? `${subj}（${noClsCnt}节）` : subj;
+        });
+        return lines.join(asHtml ? "<br>" : "\n");
+    }
+    const fallbackSubjs = (t.subjects || []).filter(s => !isIgnoredNonCourseSubject(s));
+    return fallbackSubjs.length > 0 ? fallbackSubjs.join(asHtml ? "<br>" : "\n") : "-";
+}
+
+function calcPartTimeClassSessionsForMonth(teacherName, monthStr) {
+    const t = TEACHERS_DATA[teacherName];
+    if (!t || !t.schedule) return { scheduled: 0, leaveDeducted: 0, attended: 0 };
+
+    const [yStr, mStr] = (monthStr || new Date().toISOString().slice(0, 7)).split("-");
+    const year = parseInt(yStr, 10) || new Date().getFullYear();
+    const monthNum = parseInt(mStr, 10) || (new Date().getMonth() + 1);
+    const daysInMonth = new Date(year, monthNum, 0).getDate();
+
+    // Build weekday -> Map<className, Set<periodKey>>
+    const weekdayClassPeriods = { 1: new Map(), 2: new Map(), 3: new Map(), 4: new Map(), 5: new Map() };
+    for (let d = 1; d <= 5; d++) {
+        const dSched = t.schedule[d] || {};
+        Object.keys(dSched).forEach(pk => {
+            if (pk === "晨读") return;
+            const item = dSched[pk];
+            if (!item || !item.subject || item.isNonClassDuty || item.isLockedOutNoSub) return;
+            const normSubj = String(item.subject).replace(/\s+/g, "");
+            if (isIgnoredNonCourseSubject(item.subject) || normSubj === "周会/班会" || normSubj === "晨读") return;
+
+            const clsTokens = item.className
+                ? String(item.className).split(/[;；,，+]+/).map(c => c.trim()).filter(Boolean)
+                : ["常规班"];
+            clsTokens.forEach(cls => {
+                if (!weekdayClassPeriods[d].has(cls)) weekdayClassPeriods[d].set(cls, new Set());
+                weekdayClassPeriods[d].get(cls).add(pk);
+            });
+        });
+    }
+
+    const monthLeaveEvents = typeof getMonthLeaveEvents === "function" ? getMonthLeaveEvents(monthStr) : {};
+    const teacherDayRecords = {};
+    (state.records || []).forEach(r => {
+        if (r.month === monthStr && r.absentTeacher === teacherName) {
+            if (!teacherDayRecords[r.date]) teacherDayRecords[r.date] = new Set();
+            if (r.periodKey) teacherDayRecords[r.date].add(String(r.periodKey));
+        }
+    });
+
+    let scheduled = 0;
+    let leaveDeducted = 0;
+    const pad2 = n => String(n).padStart(2, "0");
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dow = new Date(year, monthNum - 1, day).getDay();
+        if (dow < 1 || dow > 5) continue;
+        const clsMap = weekdayClassPeriods[dow];
+        if (!clsMap || clsMap.size === 0) continue;
+
+        const dateStr = `${year}-${pad2(monthNum)}-${pad2(day)}`;
+        const leaveEv = monthLeaveEvents[`${dateStr}__${teacherName}`];
+        const recPks = teacherDayRecords[dateStr];
+
+        clsMap.forEach((pksSet) => {
+            scheduled++;
+            let missed = false;
+            if (leaveEv) {
+                if (leaveEv.leaveScope !== "partial" || !Array.isArray(leaveEv.periodKeys) || leaveEv.periodKeys.length === 0) {
+                    missed = true;
+                } else {
+                    const evPks = new Set(leaveEv.periodKeys.map(String));
+                    for (const pk of pksSet) {
+                        if (evPks.has(String(pk))) {
+                            missed = true;
+                            break;
+                        }
+                    }
+                }
+            } else if (recPks && recPks.size > 0) {
+                for (const pk of pksSet) {
+                    if (recPks.has(String(pk))) {
+                        missed = true;
+                        break;
+                    }
+                }
+            }
+            if (missed) leaveDeducted++;
+        });
+    }
+
+    return {
+        scheduled,
+        leaveDeducted,
+        attended: Math.max(0, scheduled - leaveDeducted)
+    };
+}
+
 function getMonthlyPartTimeRows(monthStr) {
     const overridesAll = loadPartTimeOverrides();
     const monthOverrides = overridesAll[monthStr] || {};
@@ -8730,14 +9003,22 @@ function getMonthlyPartTimeRows(monthStr) {
         const emp = getTeacherEmploymentInfo(name);
         if (emp.type !== "part_time") return;
 
-        const baseWeekly = Number(TEACHERS_DATA[name]?.weeklyTotal) || 0;
-        const hasOverride = monthOverrides[name] !== undefined && monthOverrides[name] !== null && monthOverrides[name] !== "";
-        const periods = hasOverride ? Math.max(0, parseFloat(monthOverrides[name]) || 0) : baseWeekly;
         const rate = Number(emp.ratePerPeriod) || 0;
+        const isRate903 = Math.abs(rate - 90.3) < 0.001;
+        const baseWeekly = Number(TEACHERS_DATA[name]?.weeklyTotal) || 0;
+        const sessionStats = isRate903 ? calcPartTimeClassSessionsForMonth(name, monthStr) : null;
+        const autoCount = isRate903 ? sessionStats.attended : baseWeekly;
+
+        const hasOverride = monthOverrides[name] !== undefined && monthOverrides[name] !== null && monthOverrides[name] !== "";
+        const periods = hasOverride ? Math.max(0, parseFloat(monthOverrides[name]) || 0) : autoCount;
         const amount = periods * rate;
 
         rows.push({
             name,
+            subjectSummaryHtml: getTeacherClassSubjectsSummary(name, true),
+            subjectSummary: getTeacherClassSubjectsSummary(name, false),
+            isRate903,
+            sessionStats,
             baseWeekly,
             periods,
             isOverridden: hasOverride,
@@ -8790,13 +9071,22 @@ function renderPartTimePanel(monthStr) {
     tbody.innerHTML = rows.map((r, i) => `
         <tr class="${r.amount > 0 ? 'highlight-row-purple' : ''}">
             <td>${i + 1}</td>
-            <td><strong>${r.name}</strong></td>
             <td>
-                <div style="display:flex; align-items:center; gap:6px;">
+                <strong>${r.name}</strong>
+                ${r.isRate903 ? `<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d; font-size:11px; margin-left:4px;">按次计费</span>` : ''}
+            </td>
+            <td>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                     <input type="number" class="form-input form-input-sm" style="width:78px; font-weight:700;"
                         value="${r.periods}" min="0" step="1"
                         onchange="updatePartTimePeriodOverride('${monthStr}', '${r.name}', this.value)">
-                    <span class="text-muted text-sm">节${r.isOverridden ? ` (原${r.baseWeekly}节·已微调)` : ''}</span>
+                    <span class="text-muted text-sm">${
+                        r.isRate903
+                            ? (r.isOverridden
+                                ? `次 (自动${r.sessionStats.attended}次·已微调)`
+                                : `次 (排课${r.sessionStats.scheduled}次${r.sessionStats.leaveDeducted > 0 ? ` - 请假${r.sessionStats.leaveDeducted}次` : ''})`)
+                            : `节${r.isOverridden ? ` (原${r.baseWeekly}节·已微调)` : ''}`
+                    }</span>
                 </div>
             </td>
             <td>RM ${r.rate.toFixed(2)}</td>
@@ -8820,56 +9110,76 @@ function buildPartTimePrintHtml(monthStr) {
     const lastDay = new Date(year, monthNum, 0).getDate();
 
     const rows = getMonthlyPartTimeRows(monthStr);
-    const totalAmount = rows.reduce((s, r) => s + r.amount, 0);
+    const rate903Rows = rows.filter(r => r.isRate903);
+    const zhouRows = rows.filter(r => !r.isRate903 && String(r.name || "").includes("周娌榕"));
+    const otherRows = rows.filter(r => !r.isRate903 && !String(r.name || "").includes("周娌榕"));
 
-    const rowsHtml = rows.length === 0
-        ? `<tr><td colspan="6" style="text-align:center; padding:18px; color:#666;">暂未设定任何兼职教师记录</td></tr>`
-        : rows.map((r, idx) => `
-            <tr>
-                <td style="text-align:center;">${idx + 1}</td>
-                <td style="text-align:center;">${r.name}</td>
-                <td style="text-align:center;">${r.periods}</td>
-                <td style="text-align:center;">RM ${r.rate.toFixed(2)}</td>
-                <td style="border-right:none; text-align:left; padding-left:10px; width:44px;">RM</td>
-                <td style="border-left:none; text-align:right; padding-right:14px;">${r.amount.toFixed(2)}</td>
-            </tr>
-        `).join("");
+    const renderSinglePartTimeSheet = (sheetRows, isRate903Sheet = false) => {
+        const totalAmount = sheetRows.reduce((s, r) => s + r.amount, 0);
+        const rowsHtml = sheetRows.length === 0
+            ? `<tr><td colspan="7" style="text-align:center; padding:18px; color:#666;">暂未设定任何兼职教师记录</td></tr>`
+            : sheetRows.map((r, idx) => `
+                <tr>
+                    <td style="text-align:center; white-space:nowrap;">${idx + 1}</td>
+                    <td style="text-align:center; white-space:nowrap;">${r.name}</td>
+                    <td style="text-align:left; padding:6px 10px; font-size:13.5px; line-height:1.55;">${r.subjectSummaryHtml || r.subjectSummary || "-"}</td>
+                    <td style="text-align:center; white-space:nowrap;">${r.periods}</td>
+                    <td style="text-align:center; white-space:nowrap;">RM ${r.rate.toFixed(2)}</td>
+                    <td style="border-right:none; text-align:left; padding-left:8px; width:34px; white-space:nowrap;">RM</td>
+                    <td style="border-left:none; text-align:right; padding-right:10px; white-space:nowrap;">${r.amount.toFixed(2)}</td>
+                </tr>
+            `).join("");
 
-    return `
-        <div class="official-sheet-paper" style="font-family: 'SimSun', 'NSimSun', 'Microsoft YaHei', serif;">
-            <div style="text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 1px; margin-top: 10px; margin-bottom: 18px;">
-                ${year}年 ${monthNum}月份兼职教师津贴申请
+        return `
+            <div class="official-sheet-paper" style="font-family: 'SimSun', 'NSimSun', 'Microsoft YaHei', serif;">
+                <div style="text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 1px; margin-top: 10px; margin-bottom: 18px;">
+                    ${year}年 ${monthNum}月份兼职教师津贴申请${isRate903Sheet ? "-技能课" : ""}
+                </div>
+                <table class="official-table" style="width: 100%; border-collapse: collapse; font-size: 15px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 7%; text-align:center;">序号</th>
+                            <th style="width: 13%; text-align:center;">教师姓名</th>
+                            <th style="width: 40%; text-align:center;">任教科目</th>
+                            <th style="width: 8%; text-align:center;">${isRate903Sheet ? "次数" : "节数"}</th>
+                            <th style="width: 13%; text-align:center;">${isRate903Sheet ? "单价/次" : "单价/节"}</th>
+                            <th colspan="2" style="width: 19%; text-align:center;">总数</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                        <tr>
+                            <td style="border:none;"></td>
+                            <td style="border:none;"></td>
+                            <td style="border:none;"></td>
+                            <td style="border:none;"></td>
+                            <td style="border:none;"></td>
+                            <td style="border:none; text-align:left; padding-left:8px; font-size:16px; font-weight:700; white-space:nowrap;">RM</td>
+                            <td style="border:none; border-bottom: 3px double #000; text-align:right; padding-right:10px; font-size:16px; font-weight:700; white-space:nowrap;">${totalAmount.toFixed(2)}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div style="margin-top: 12px; font-size: 13px;">
+                    *记录至1/${monthNum}-${lastDay}/${monthNum}/${shortYear}${isRate903Sheet ? "（按当月各班上课次数计算，已自动扣除当月请假未上课次数）" : ""}
+                </div>
+                <div style="margin-top: 32px; font-size: 20px; font-weight: 700;">
+                    教务处：____________________
+                </div>
             </div>
-            <table class="official-table" style="width: 100%; border-collapse: collapse; font-size: 16px;">
-                <thead>
-                    <tr>
-                        <th style="width: 12%; text-align:center;">序号</th>
-                        <th style="width: 24%; text-align:center;">教师姓名</th>
-                        <th style="width: 14%; text-align:center;">节数</th>
-                        <th style="width: 18%; text-align:center;">单价/节</th>
-                        <th colspan="2" style="width: 32%; text-align:center;">总数</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${rowsHtml}
-                    <tr>
-                        <td style="border:none;"></td>
-                        <td style="border:none;"></td>
-                        <td style="border:none;"></td>
-                        <td style="border:none;"></td>
-                        <td style="border:none; text-align:left; padding-left:10px; font-size:17px; font-weight:700;">RM</td>
-                        <td style="border:none; border-bottom: 3px double #000; text-align:right; padding-right:14px; font-size:17px; font-weight:700;">${totalAmount.toFixed(2)}</td>
-                    </tr>
-                </tbody>
-            </table>
-            <div style="margin-top: 12px; font-size: 13px;">
-                *记录至1/${monthNum}-${lastDay}/${monthNum}/${shortYear}
-            </div>
-            <div style="margin-top: 32px; font-size: 20px; font-weight: 700;">
-                教务处：____________________
-            </div>
-        </div>
-    `;
+        `;
+    };
+
+    const sheets = [];
+    if (otherRows.length > 0 || rows.length === 0) {
+        sheets.push(renderSinglePartTimeSheet(otherRows, false));
+    }
+    if (rate903Rows.length > 0) {
+        sheets.push(renderSinglePartTimeSheet(rate903Rows, true));
+    }
+    if (zhouRows.length > 0) {
+        sheets.push(renderSinglePartTimeSheet(zhouRows, false));
+    }
+    return sheets.join("");
 }
 
 window.exportPartTimeExcel = function() {
@@ -8916,6 +9226,416 @@ window.exportPartTimeExcel = function() {
     XLSX.utils.book_append_sheet(wb, ws, "兼职教师津贴申请");
     XLSX.writeFile(wb, `${year}年${monthNum}月份兼职教师津贴申请.xlsx`);
     showToast(`🎉 已汇出【${year}年 ${monthNum}月份兼职教师津贴申请】Excel 报表！`);
+};
+
+// ============================================================================
+// MONTHLY ZHOU XIAOHUA REPORT (每月晓华老师任教节数报表 · 交书记处)
+// 1. 初三级：1班同时上2门课，每月任教总节数 ÷ 2
+// 2. 其他年级：依课表每周任教班级节数加总
+// ============================================================================
+
+const STORAGE_KEY_XIAOHUA_CONFIG = "school_sub_xiaohua_report_v1";
+
+function loadXiaohuaConfig() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY_XIAOHUA_CONFIG);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === "object") {
+                return {
+                    classSizes: parsed.classSizes || {},
+                    overrides: parsed.overrides || {}
+                };
+            }
+        }
+    } catch (e) {}
+    return { classSizes: {}, overrides: {} };
+}
+
+function saveXiaohuaConfig(cfg) {
+    try {
+        localStorage.setItem(STORAGE_KEY_XIAOHUA_CONFIG, JSON.stringify(cfg));
+    } catch (e) {}
+    if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_XIAOHUA_CONFIG, cfg);
+}
+
+function getXiaohuaTeacherObj() {
+    if (!TEACHERS_DATA) return null;
+    if (TEACHERS_DATA["周晓华"]) return TEACHERS_DATA["周晓华"];
+    const key = Object.keys(TEACHERS_DATA).find(k => k.includes("晓华"));
+    return key ? TEACHERS_DATA[key] : null;
+}
+
+function normalizeXiaohuaClassLabel(rawClassName) {
+    if (!rawClassName) return "";
+    // Take first token if combined (e.g. "S1X理;S1X商" -> "S1X理") and strip stream suffix (理/商/文/餐)
+    const first = String(rawClassName).split(/[;；,，+]+/)[0].trim();
+    return first.replace(/(理|商|文|餐)$/, "").trim();
+}
+
+function sortXiaohuaClassLabels(a, b) {
+    const rank = (cls) => {
+        const m = cls.match(/^([JS])(\d+)([XRC S]?)/i);
+        if (!m) return 9999;
+        const levelBase = m[1].toUpperCase() === "J" ? 0 : 100;
+        const gradeNum = parseInt(m[2], 10) * 10;
+        const streamOrder = { X: 1, R: 2, C: 3, S: 4 }[m[3].toUpperCase()] || 9;
+        return levelBase + gradeNum + streamOrder;
+    };
+    return rank(a) - rank(b) || a.localeCompare(b);
+}
+
+function getWeekdayOccurrencesInMonth(monthStr) {
+    const [yStr, mStr] = (monthStr || new Date().toISOString().slice(0, 7)).split("-");
+    const year = parseInt(yStr, 10) || new Date().getFullYear();
+    const monthNum = parseInt(mStr, 10) || (new Date().getMonth() + 1);
+    const daysInMonth = new Date(year, monthNum, 0).getDate();
+    const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dow = new Date(year, monthNum - 1, day).getDay();
+        if (dow >= 1 && dow <= 5) counts[dow]++;
+    }
+    return counts;
+}
+
+function getClassStudentCount(cls) {
+    const cfg = loadXiaohuaConfig();
+    if (cfg.classSizes && cfg.classSizes[cls] !== undefined && cfg.classSizes[cls] !== "") {
+        return Number(cfg.classSizes[cls]) || 0;
+    }
+    return "";
+}
+
+function resolveXiaohuaClassStudentCount(cls, cfg) {
+    const sizes = (cfg && cfg.classSizes) || {};
+    if (sizes[cls] !== undefined && sizes[cls] !== "") {
+        return Number(sizes[cls]) || 0;
+    }
+    let sum = 0;
+    let found = false;
+    const allClasses = typeof getAllSchoolClasses === "function" ? getAllSchoolClasses() : [];
+    allClasses.forEach(c => {
+        if (normalizeXiaohuaClassLabel(c) === cls && sizes[c] !== undefined && sizes[c] !== "") {
+            sum += Number(sizes[c]) || 0;
+            found = true;
+        }
+    });
+    return found ? sum : "";
+}
+
+window.updateClassStudentCount = function(cls, valStr) {
+    const cfg = loadXiaohuaConfig();
+    if (!cfg.classSizes) cfg.classSizes = {};
+    const trimmed = String(valStr || "").trim();
+    const val = parseInt(trimmed, 10);
+    if (!trimmed || isNaN(val) || val < 0) {
+        delete cfg.classSizes[cls];
+    } else {
+        cfg.classSizes[cls] = val;
+    }
+    saveXiaohuaConfig(cfg);
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
+    const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+    if (typeof renderXiaohuaPanel === "function") renderXiaohuaPanel(monthStr);
+    showToast(`✅ 已保存【${cls}】班级人数为 ${!trimmed || isNaN(val) || val < 0 ? "未填写" : val + " 人"}`);
+};
+
+function getXiaohuaReportData(monthStr) {
+    const cfg = loadXiaohuaConfig();
+    const monthOverrides = cfg.overrides[monthStr] || {};
+    const teacher = getXiaohuaTeacherObj();
+    const weekdayCounts = getWeekdayOccurrencesInMonth(monthStr);
+
+    const j3WeeklyByDay = {};   // cls -> { 1:0, 2:0, 3:0, 4:0, 5:0 }
+    const otherWeeklyCount = {}; // cls -> weeklyCount
+
+    if (teacher && teacher.schedule) {
+        for (let d = 1; d <= 5; d++) {
+            const dSched = teacher.schedule[d] || {};
+            Object.keys(dSched).forEach(pk => {
+                const cell = dSched[pk];
+                if (!cell || !cell.className || cell.isNonClassDuty) return;
+                const clsLabel = normalizeXiaohuaClassLabel(cell.className);
+                if (!clsLabel) return;
+                if (/^J3/i.test(clsLabel)) {
+                    if (!j3WeeklyByDay[clsLabel]) j3WeeklyByDay[clsLabel] = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                    j3WeeklyByDay[clsLabel][d]++;
+                } else {
+                    otherWeeklyCount[clsLabel] = (otherWeeklyCount[clsLabel] || 0) + 1;
+                }
+            });
+        }
+    }
+
+    const j3Classes = Object.keys(j3WeeklyByDay).sort(sortXiaohuaClassLabels);
+    const otherClasses = Object.keys(otherWeeklyCount).sort(sortXiaohuaClassLabels);
+
+    const j3Rows = j3Classes.map(cls => {
+        let monthlyTotalLessons = 0;
+        for (let d = 1; d <= 5; d++) {
+            monthlyTotalLessons += (j3WeeklyByDay[cls][d] || 0) * (weekdayCounts[d] || 0);
+        }
+        const autoVal = Math.round((monthlyTotalLessons / 2) * 10) / 10;
+        const hasOv = monthOverrides[`j3_${cls}`] !== undefined && monthOverrides[`j3_${cls}`] !== "";
+        const val = hasOv ? Math.max(0, parseFloat(monthOverrides[`j3_${cls}`]) || 0) : autoVal;
+        const students = resolveXiaohuaClassStudentCount(cls, cfg);
+        return { cls, students, periods: val, autoVal, isOverridden: hasOv, rawMonthLessons: monthlyTotalLessons };
+    });
+
+    const otherRows = otherClasses.map(cls => {
+        const autoVal = otherWeeklyCount[cls] || 0;
+        const hasOv = monthOverrides[`other_${cls}`] !== undefined && monthOverrides[`other_${cls}`] !== "";
+        const val = hasOv ? Math.max(0, parseFloat(monthOverrides[`other_${cls}`]) || 0) : autoVal;
+        const students = resolveXiaohuaClassStudentCount(cls, cfg);
+        return { cls, students, periods: val, autoVal, isOverridden: hasOv };
+    });
+
+    const sumStudents = (arr) => arr.reduce((s, r) => s + (Number(r.students) || 0), 0);
+    const sumPeriods = (arr) => arr.reduce((s, r) => s + (Number(r.periods) || 0), 0);
+
+    const j3TotalStudents = sumStudents(j3Rows);
+    const otherTotalStudents = sumStudents(otherRows);
+
+    return {
+        hasTeacher: Boolean(teacher),
+        teacherName: teacher ? teacher.name : "周晓华",
+        j3Rows,
+        otherRows,
+        j3TotalStudents,
+        j3TotalPeriods: sumPeriods(j3Rows),
+        otherTotalStudents,
+        otherTotalPeriods: sumPeriods(otherRows),
+        allTotalStudents: j3TotalStudents + otherTotalStudents
+    };
+}
+
+window.updateXiaohuaClassSize = function(cls, valStr) {
+    const cfg = loadXiaohuaConfig();
+    const val = parseInt(valStr, 10);
+    if (isNaN(val) || val < 0) delete cfg.classSizes[cls];
+    else cfg.classSizes[cls] = val;
+    saveXiaohuaConfig(cfg);
+    const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+    renderXiaohuaPanel(monthStr);
+};
+
+window.updateXiaohuaPeriodOverride = function(monthStr, key, valStr) {
+    const cfg = loadXiaohuaConfig();
+    if (!cfg.overrides[monthStr]) cfg.overrides[monthStr] = {};
+    const val = parseFloat(valStr);
+    if (isNaN(val) || val < 0) delete cfg.overrides[monthStr][key];
+    else cfg.overrides[monthStr][key] = val;
+    saveXiaohuaConfig(cfg);
+    renderXiaohuaPanel(monthStr);
+};
+
+window.resetXiaohuaOverridesForCurrentMonth = function() {
+    const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+    const cfg = loadXiaohuaConfig();
+    if (cfg.overrides[monthStr]) {
+        delete cfg.overrides[monthStr];
+        saveXiaohuaConfig(cfg);
+    }
+    renderXiaohuaPanel(monthStr);
+    showToast(`🔄 已恢复 ${monthStr} 月周晓华老师任教节数为课表自动计算！`);
+};
+
+function renderXiaohuaPanel(monthStr) {
+    const container = document.getElementById("xiaohuaPanelBody");
+    if (!container) return;
+
+    const data = getXiaohuaReportData(monthStr);
+    if (!data.hasTeacher) {
+        container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>尚未在课表中找到「周晓华」老师的课程资料，请先上传全校教师课程表。</p></div>`;
+        return;
+    }
+
+    const j3Html = `
+        <div style="border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; background:#fff;">
+            <div style="background:#f1f5f9; padding:10px 14px; font-weight:700; color:#0f172a; border-bottom:1px solid #cbd5e1;">
+                📌 初三级（每月任教总节数 ÷ 2）
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>班级</th>
+                        <th>班级人数</th>
+                        <th>节数（每月）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${data.j3Rows.length === 0
+                        ? `<tr><td colspan="3" class="text-center text-muted">无初三级课程</td></tr>`
+                        : data.j3Rows.map(r => `
+                            <tr>
+                                <td><strong>${r.cls}</strong></td>
+                                <td>
+                                    <input type="number" class="form-input form-input-sm" style="width:76px;" min="0" placeholder="人数"
+                                        value="${r.students}" onchange="updateXiaohuaClassSize('${r.cls}', this.value)">
+                                </td>
+                                <td>
+                                    <div style="display:flex; align-items:center; gap:6px;">
+                                        <input type="number" class="form-input form-input-sm" style="width:76px; font-weight:700;" min="0" step="0.5"
+                                            value="${r.periods}" onchange="updateXiaohuaPeriodOverride('${monthStr}', 'j3_${r.cls}', this.value)">
+                                        <span class="text-muted text-sm">(原${r.rawMonthLessons}节÷2)</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join("")}
+                </tbody>
+            </table>
+        </div>
+    `;
+
+    const otherHtml = `
+        <div style="border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; background:#fff;">
+            <div style="background:#f1f5f9; padding:10px 14px; font-weight:700; color:#0f172a; border-bottom:1px solid #cbd5e1;">
+                📌 其他年级（每周任教班级节数加总）
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>班级</th>
+                        <th>班级人数</th>
+                        <th>节数（每星期）</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${data.otherRows.length === 0
+                        ? `<tr><td colspan="3" class="text-center text-muted">无其他年级课程</td></tr>`
+                        : data.otherRows.map(r => `
+                            <tr>
+                                <td><strong>${r.cls}</strong></td>
+                                <td>
+                                    <input type="number" class="form-input form-input-sm" style="width:76px;" min="0" placeholder="人数"
+                                        value="${r.students}" onchange="updateXiaohuaClassSize('${r.cls}', this.value)">
+                                </td>
+                                <td>
+                                    <input type="number" class="form-input form-input-sm" style="width:76px; font-weight:700;" min="0" step="1"
+                                        value="${r.periods}" onchange="updateXiaohuaPeriodOverride('${monthStr}', 'other_${r.cls}', this.value)">
+                                </td>
+                            </tr>
+                        `).join("") + `
+                            <tr style="background:#f8fafc; font-weight:700;">
+                                <td>总数（全校总人数）</td>
+                                <td>${data.allTotalStudents}</td>
+                                <td></td>
+                            </tr>
+                        `}
+                </tbody>
+            </table>
+        </div>
+    `;
+
+    container.innerHTML = j3Html + otherHtml;
+}
+
+function buildXiaohuaPrintHtml(monthStr) {
+    const [yStr, mStr] = (monthStr || new Date().toISOString().slice(0, 7)).split("-");
+    const year = parseInt(yStr, 10) || new Date().getFullYear();
+    const monthNum = parseInt(mStr, 10) || (new Date().getMonth() + 1);
+    const data = getXiaohuaReportData(monthStr);
+
+    const buildRows = (rows, totalStudents, totalPeriods, includeTotalRow = true) => {
+        if (rows.length === 0) return "";
+        const dataRowsHtml = rows.map(r => `
+            <tr>
+                <td style="text-align:center; padding:3px 8px;">${r.cls}</td>
+                <td style="text-align:center; padding:3px 8px;">${r.students === "" ? "" : r.students}</td>
+                <td style="text-align:center; padding:3px 8px;">${r.periods}</td>
+            </tr>
+        `).join("");
+        if (!includeTotalRow) return dataRowsHtml;
+        return dataRowsHtml + `
+            <tr style="font-weight:700;">
+                <td style="text-align:center; padding:3px 8px;">总数</td>
+                <td style="text-align:center; padding:3px 8px;">${totalStudents || ""}</td>
+                <td style="text-align:center; padding:3px 8px;"></td>
+            </tr>
+        `;
+    };
+
+    return `
+        <div class="official-sheet-paper" style="font-family: 'SimSun', 'NSimSun', 'Microsoft YaHei', serif;">
+            <div style="text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 1px; margin-bottom: 18px;">
+                ${year}年 ${monthNum}月份周晓华的任教节数报表
+            </div>
+
+            <div style="display:flex; flex-direction:column; align-items:center; gap:18px;">
+                <table class="official-table" style="width: 72%; border-collapse: collapse; font-size: 15px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 30%; text-align:center;">班级</th>
+                            <th style="width: 32%; text-align:center;">班级人数</th>
+                            <th style="width: 38%; text-align:center;">节数（每月）</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${buildRows(data.j3Rows, data.j3TotalStudents, data.j3TotalPeriods, false)}
+                    </tbody>
+                </table>
+
+                <table class="official-table" style="width: 72%; border-collapse: collapse; font-size: 15px;">
+                    <thead>
+                        <tr>
+                            <th style="width: 30%; text-align:center;">班级</th>
+                            <th style="width: 32%; text-align:center;">班级人数</th>
+                            <th style="width: 38%; text-align:center;">节数（每星期）</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${buildRows(data.otherRows, data.allTotalStudents, data.otherTotalPeriods, true)}
+                    </tbody>
+                </table>
+            </div>
+
+            <div style="margin-top: 30px; font-size: 17px; font-weight: 700; line-height: 2.2;">
+                <div>教务处：____________________</div>
+                <div>校　长：____________________</div>
+            </div>
+        </div>
+    `;
+}
+
+window.exportXiaohuaExcel = function() {
+    const monthStr = document.getElementById("reportMonthInput")?.value || state.selectedDate.slice(0, 7);
+    const [yStr, mStr] = monthStr.split("-");
+    const year = parseInt(yStr, 10) || new Date().getFullYear();
+    const monthNum = parseInt(mStr, 10) || (new Date().getMonth() + 1);
+    const data = getXiaohuaReportData(monthStr);
+
+    if (typeof XLSX === "undefined") {
+        let csv = `\uFEFF${year}年 ${monthNum}月份周晓华的任教节数报表\n班级,班级人数,节数（每月）\n`;
+        data.j3Rows.forEach(r => { csv += `${r.cls},${r.students},${r.periods}\n`; });
+        csv += `\n班级,班级人数,节数（每星期）\n`;
+        data.otherRows.forEach(r => { csv += `${r.cls},${r.students},${r.periods}\n`; });
+        csv += `总数,${data.allTotalStudents},\n`;
+        downloadCSV(csv, `${year}年${monthNum}月份周晓华的任教节数报表.csv`);
+        showToast(`📥 已汇出 ${year}年${monthNum}月份周晓华的任教节数报表 (CSV)`);
+        return;
+    }
+
+    const aoa = [
+        [`${year}年 ${monthNum}月份周晓华的任教节数报表`],
+        [],
+        ["班级", "班级人数", "节数（每月）"],
+        ...data.j3Rows.map(r => [r.cls, r.students === "" ? "" : r.students, r.periods]),
+        [],
+        ["班级", "班级人数", "节数（每星期）"],
+        ...data.otherRows.map(r => [r.cls, r.students === "" ? "" : r.students, r.periods]),
+        ["总数", data.allTotalStudents, ""],
+        [],
+        ["教务处：____________________"],
+        ["校长：____________________"]
+    ];
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 2 } }];
+    ws["!cols"] = [{ wch: 14 }, { wch: 14 }, { wch: 18 }];
+    XLSX.utils.book_append_sheet(wb, ws, "周晓华任教节数报表");
+    XLSX.writeFile(wb, `${year}年${monthNum}月份周晓华的任教节数报表.xlsx`);
+    showToast(`🎉 已汇出【${year}年 ${monthNum}月份周晓华的任教节数报表】Excel 报表！`);
 };
 
 // ============================================================================
@@ -10075,7 +10795,7 @@ function renderHomeroomTab() {
     });
 
     if (filteredClasses.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">没有找到符合筛选条件的班级或班主任</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted">没有找到符合筛选条件的班级或班主任</td></tr>`;
         return;
     }
 
@@ -10086,6 +10806,7 @@ function renderHomeroomTab() {
         const tObj = currentHr ? TEACHERS_DATA[currentHr] : null;
         const gradeLabel = getClassGrade(cls);
         const isJunior = isClassJunior(cls);
+        const classSizeVal = getClassStudentCount(cls);
 
         let gradeOptionsHtml = "";
         presetGrades.forEach(g => {
@@ -10140,6 +10861,13 @@ function renderHomeroomTab() {
                     </select>
                 </td>
                 <td>
+                    <input type="number" class="form-input form-input-sm" style="width:82px; text-align:center; font-weight:700;"
+                        min="0" step="1" placeholder="人数"
+                        value="${classSizeVal === '' ? '' : classSizeVal}"
+                        title="填写该班学生人数，将自动同步至晓华老师月报表"
+                        onchange="updateClassStudentCount('${cls}', this.value)">
+                </td>
+                <td>
                     <select class="form-select" style="width:100%; font-weight:${tObj ? '700' : '400'};" onchange="updateClassHomeroom('${cls}', this.value)">
                         ${optionsHtml}
                     </select>
@@ -10175,9 +10903,15 @@ window.renameClassInSystem = function(oldCls, newClsRaw) {
         state.classList.push(newCls);
     }
 
-    // 2. Preserve grade in state.classGrades
+    // 2. Preserve grade in state.classGrades & class size in Xiaohua config
     state.classGrades[newCls] = oldGrade;
     delete state.classGrades[oldCls];
+    const xhCfg = loadXiaohuaConfig();
+    if (xhCfg.classSizes && xhCfg.classSizes[oldCls] !== undefined) {
+        xhCfg.classSizes[newCls] = xhCfg.classSizes[oldCls];
+        delete xhCfg.classSizes[oldCls];
+        saveXiaohuaConfig(xhCfg);
+    }
 
     // 3. Update state.homeroomMap
     if (state.homeroomMap && state.homeroomMap[oldCls] !== undefined) {
@@ -10718,7 +11452,7 @@ window.renameTeacherInSystem = function(oldName, newNameRaw) {
 window.updateTeacherSubjects = function(teacherName, subjStr) {
     const t = TEACHERS_DATA[teacherName];
     if (!t) return;
-    t.subjects = (subjStr || "").split(/[\/,，、;\s]+/).map(s => s.trim()).filter(Boolean);
+    t.subjects = (subjStr || "").split(/[\/,，、;\s]+/).map(s => s.trim()).filter(s => !isIgnoredNonCourseSubject(s));
     saveTeachersData();
     populateTeacherSelects();
     renderHomeroomTab();
@@ -10743,6 +11477,10 @@ window.updateTeacherBaseWeekly = function(teacherName, valStr) {
 };
 
 function renderDataManageTab() {
+    if (sanitizeAllTeacherSubjects(TEACHERS_DATA)) {
+        try { localStorage.setItem(STORAGE_KEY_CUSTOM_SCHEDULE, JSON.stringify(TEACHERS_DATA)); } catch (e) {}
+        if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_CUSTOM_SCHEDULE, TEACHERS_DATA);
+    }
     const teacherNames = Object.keys(TEACHERS_DATA).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
     let customSaved = false;
     try { customSaved = Boolean(localStorage.getItem(STORAGE_KEY_CUSTOM_SCHEDULE)); } catch (e) {}
@@ -11713,8 +12451,11 @@ async function handlePdfScheduleUpload(e) {
                     rawClass: rawCls,
                     isNonClassDuty: isNonClassDuty
                 };
-                fallbackSubjectsSet.add(subj);
-                if (!isNonClassDuty && subj !== "晨读" && subj !== "周会/班会" && subj !== "周/班/操") {
+                const normSubj = String(subj || "").replace(/\s+/g, "");
+                if (!isIgnoredNonCourseSubject(subj) && normSubj !== "周会/班会" && normSubj !== "晨读") {
+                    fallbackSubjectsSet.add(subj);
+                }
+                if (!isNonClassDuty && !isIgnoredNonCourseSubject(subj) && normSubj !== "晨读" && normSubj !== "周会/班会") {
                     subjectsSet.add(subj);
                 }
                 if (cleanCls) {
@@ -11781,11 +12522,11 @@ async function handlePdfScheduleUpload(e) {
 
 const STORAGE_KEY_LAST_BACKUP_TIME = "school_sub_last_backup_at_v1";
 const STORAGE_KEY_AUTO_BACKUP_PREFS = "school_sub_auto_backup_prefs_v1";
-const MAX_LOCAL_HISTORY_SNAPSHOTS = 15;
+const MAX_LOCAL_HISTORY_SNAPSHOTS = 30;
 
 function buildFullBackupObject(customLabel) {
     return {
-        version: 8,
+        version: 9,
         label: customLabel || "完整备份",
         exportedAt: new Date().toISOString(),
         timestamp: Date.now(),
@@ -11802,6 +12543,9 @@ function buildFullBackupObject(customLabel) {
         homeroomMap: state.homeroomMap || {},
         classList: state.classList || [],
         classGrades: state.classGrades || {},
+        baseOverloadOverrides: typeof loadBaseOverloadOverrides === "function" ? loadBaseOverloadOverrides() : {},
+        partTimeOverrides: typeof loadPartTimeOverrides === "function" ? loadPartTimeOverrides() : {},
+        xiaohuaConfig: typeof loadXiaohuaConfig === "function" ? loadXiaohuaConfig() : { classSizes: {}, overrides: {} },
         settings: state.settings || {},
         customSchedule: TEACHERS_DATA || {}
     };
@@ -12034,6 +12778,37 @@ function applyBackupObjectToSystem(data, mode) {
         saveTeacherNoSub();
     }
 
+    if (data.teacherEmployment && typeof data.teacherEmployment === "object") {
+        state.teacherEmployment = isMerge
+            ? { ...data.teacherEmployment, ...(state.teacherEmployment || {}) }
+            : data.teacherEmployment;
+        saveTeacherEmployment();
+    }
+
+    if (data.baseOverloadOverrides && typeof data.baseOverloadOverrides === "object" && typeof saveBaseOverloadOverrides === "function") {
+        const curOv = typeof loadBaseOverloadOverrides === "function" ? loadBaseOverloadOverrides() : {};
+        saveBaseOverloadOverrides(isMerge ? { ...data.baseOverloadOverrides, ...curOv } : data.baseOverloadOverrides);
+    }
+
+    if (data.partTimeOverrides && typeof data.partTimeOverrides === "object" && typeof savePartTimeOverrides === "function") {
+        const curPt = typeof loadPartTimeOverrides === "function" ? loadPartTimeOverrides() : {};
+        savePartTimeOverrides(isMerge ? { ...data.partTimeOverrides, ...curPt } : data.partTimeOverrides);
+    }
+
+    if (data.xiaohuaConfig && typeof data.xiaohuaConfig === "object" && typeof saveXiaohuaConfig === "function") {
+        const curXh = typeof loadXiaohuaConfig === "function" ? loadXiaohuaConfig() : { classSizes: {}, overrides: {} };
+        const mergedXh = isMerge
+            ? {
+                classSizes: { ...(data.xiaohuaConfig.classSizes || {}), ...(curXh.classSizes || {}) },
+                overrides: { ...(data.xiaohuaConfig.overrides || {}), ...(curXh.overrides || {}) }
+            }
+            : {
+                classSizes: data.xiaohuaConfig.classSizes || {},
+                overrides: data.xiaohuaConfig.overrides || {}
+            };
+        saveXiaohuaConfig(mergedXh);
+    }
+
     if (data.teacherLimits && typeof data.teacherLimits === "object") {
         state.teacherLimits = isMerge
             ? { ...data.teacherLimits, ...(state.teacherLimits || {}) }
@@ -12076,8 +12851,9 @@ function applyBackupObjectToSystem(data, mode) {
         if (chkMorning) chkMorning.checked = Boolean(state.settings.homeroomMorningCountsInBaseWeekly);
     }
 
-    if (data.customSchedule && typeof data.customSchedule === "object" && Object.keys(data.customSchedule).length >= 30) {
+    if (data.customSchedule && typeof data.customSchedule === "object" && Object.keys(data.customSchedule).length > 0) {
         TEACHERS_DATA = data.customSchedule;
+        if (typeof sanitizeAllTeacherSubjects === "function") sanitizeAllTeacherSubjects(TEACHERS_DATA);
         saveTeachersData();
     }
 
@@ -12137,15 +12913,18 @@ window.handleFullSystemRestore = function(e) {
 // ============================================================================
 
 let autoSnapshotDebounceTimer = null;
+let lastAutoSnapshotCreatedAt = 0;
 
 window.scheduleAutoSnapshot = function() {
     if (autoSnapshotDebounceTimer) clearTimeout(autoSnapshotDebounceTimer);
     autoSnapshotDebounceTimer = setTimeout(() => {
         const prefs = typeof loadAutoBackupPreferences === "function" ? loadAutoBackupPreferences() : { dailySnap: true };
-        if (prefs.dailySnap) {
-            createLocalHistorySnapshot("操作后自动实时备份快照", true);
-        }
-    }, 1500);
+        if (!prefs.dailySnap) return;
+        // Throttle automatic post-action snapshots to at most once every 3 minutes so rapid clicks never evict daily history
+        if (Date.now() - lastAutoSnapshotCreatedAt < 3 * 60 * 1000) return;
+        lastAutoSnapshotCreatedAt = Date.now();
+        createLocalHistorySnapshot("操作后自动实时备份快照", true);
+    }, 2500);
 };
 
 window.createLocalHistorySnapshot = async function(label, silent) {
@@ -13647,7 +14426,9 @@ function recalculateTeacherWorkload(teacherName) {
                 const shouldCount = (item.countInWeeklyTotal !== false) && !item.isLockedOutNoSub && !item.isNonClassDuty && pk !== "晨读" && item.subject !== "周会/班会";
                 if (shouldCount) {
                     count++;
-                    subjSet.add(item.subject);
+                    if (!isIgnoredNonCourseSubject(item.subject)) {
+                        subjSet.add(item.subject);
+                    }
                 }
                 if (item.className) {
                     item.className.split(";").forEach(c => {
@@ -15634,6 +16415,8 @@ let cloudConnected = false;
 let cloudSyncInProgress = false;
 let cloudPushPending = false;
 let cloudInitialPullCompleted = false;
+let hasPendingLocalAdminWrite = false;
+let lastLocalPasswordWriteAt = 0;
 let lastAppliedServerTimestamp = parseInt(localStorage.getItem(STORAGE_KEY_CLOUD_UPDATED_AT) || "0", 10) || 0;
 let lastLocalAdminWriteTimestamp = parseInt(localStorage.getItem(STORAGE_KEY_ADMIN_UPDATED_AT) || "0", 10) || 0;
 
@@ -15802,11 +16585,11 @@ function checkUrlHashForCloudInvite() {
 }
 
 function buildLanSyncPayload(timestampOverride) {
-    const nowTs = timestampOverride || Date.now();
+    const nowTs = Math.max(timestampOverride || Date.now(), (lastAppliedServerTimestamp || 0) + 1);
     const isAdminSession = (!window.currentUserSession || !window.currentUserSession.loggedIn || window.currentUserSession.role === "admin");
     if (isAdminSession) {
-        lastLocalAdminWriteTimestamp = nowTs;
-        try { localStorage.setItem(STORAGE_KEY_ADMIN_UPDATED_AT, String(nowTs)); } catch (e) {}
+        lastLocalAdminWriteTimestamp = Math.max(nowTs, lastLocalAdminWriteTimestamp || 0);
+        try { localStorage.setItem(STORAGE_KEY_ADMIN_UPDATED_AT, String(lastLocalAdminWriteTimestamp)); } catch (e) {}
     }
 
     const hasCustomSched = Boolean(localStorage.getItem(STORAGE_KEY_CUSTOM_SCHEDULE));
@@ -15815,7 +16598,7 @@ function buildLanSyncPayload(timestampOverride) {
     return {
         hasData: true,
         updatedAt: nowTs,
-        adminUpdatedAt: lastLocalAdminWriteTimestamp || nowTs,
+        adminUpdatedAt: isAdminSession ? lastLocalAdminWriteTimestamp : (lastLocalAdminWriteTimestamp || 0),
         academicYearResetAt: ayResetAt,
         records: state.records || [],
         leaveEvents: state.leaveEvents || [],
@@ -15827,6 +16610,9 @@ function buildLanSyncPayload(timestampOverride) {
         teacherPasswords: state.teacherPasswords || {},
         teacherNoSub: state.teacherNoSub || {},
         teacherEmployment: state.teacherEmployment || {},
+        baseOverloadOverrides: typeof loadBaseOverloadOverrides === "function" ? loadBaseOverloadOverrides() : {},
+        partTimeOverrides: typeof loadPartTimeOverrides === "function" ? loadPartTimeOverrides() : {},
+        xiaohuaConfig: typeof loadXiaohuaConfig === "function" ? loadXiaohuaConfig() : { classSizes: {}, overrides: {} },
         leaveApplications: state.leaveApplications || [],
         deletedAppIds: getDeletedLeaveAppIds(),
         deletedAdminIds: getDeletedAdminItemIds(),
@@ -15855,7 +16641,13 @@ function hasMeaningfulAdminData() {
         (Array.isArray(state.records) && state.records.length > 0) ||
         (Array.isArray(state.leaveEvents) && state.leaveEvents.length > 0) ||
         (Array.isArray(state.swapRecords) && state.swapRecords.length > 0) ||
-        (Array.isArray(state.classActivities) && state.classActivities.length > 0)
+        (Array.isArray(state.classActivities) && state.classActivities.length > 0) ||
+        (TEACHERS_DATA && Object.keys(TEACHERS_DATA).length > 0) ||
+        (state.homeroomMap && Object.keys(state.homeroomMap).length > 0) ||
+        (state.teacherLimits && Object.keys(state.teacherLimits).length > 0) ||
+        (state.teacherNoSub && Object.keys(state.teacherNoSub).length > 0) ||
+        (state.teacherEmployment && Object.keys(state.teacherEmployment).length > 0) ||
+        (lastLocalAdminWriteTimestamp > 0)
     );
 }
 
@@ -15912,14 +16704,15 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
             detectAndAlertNewLeaveApplications(state.leaveApplications, prevPendingIds);
         }
 
-        // 3. Always merge teacherPasswords
+        // 3. Always merge teacherPasswords (protect recently changed local passwords from bounce-back)
         if (serverData.teacherPasswords && typeof serverData.teacherPasswords === "object") {
+            const recentlyEditedPwd = (Date.now() - (lastLocalPasswordWriteAt || 0)) < 10000;
             state.teacherPasswords = {
                 ...serverData.teacherPasswords,
                 ...(state.teacherPasswords || {})
             };
-            // If server timestamp is newer, let server password win for keys modified on server
-            if ((serverData.updatedAt || 0) >= lastAppliedServerTimestamp) {
+            // If server timestamp is newer and no local password edit is in-flight, let server password win
+            if (!recentlyEditedPwd && (serverData.updatedAt || 0) >= lastAppliedServerTimestamp) {
                 state.teacherPasswords = {
                     ...(state.teacherPasswords || {}),
                     ...serverData.teacherPasswords
@@ -15936,7 +16729,11 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
         saveDeletedAdminItemIds(Array.from(deletedAdminSet));
 
         const serverAdminTs = serverData.adminUpdatedAt || serverData.updatedAt || 0;
-        const shouldApplyAdminState = (serverAdminTs >= lastLocalAdminWriteTimestamp) || !hasMeaningfulAdminData();
+        const adminWritePending = Boolean(hasPendingLocalAdminWrite || cloudSyncTimer);
+        const shouldApplyAdminState = !adminWritePending && (
+            (serverAdminTs > lastLocalAdminWriteTimestamp) ||
+            (!hasMeaningfulAdminData() && lastLocalAdminWriteTimestamp === 0)
+        );
 
         if (Array.isArray(serverData.records)) {
             state.records = mergeArraysByIdWithTombstones(state.records, serverData.records, deletedAdminSet, shouldApplyAdminState);
@@ -15968,6 +16765,7 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
         if (isServerResetNewer) {
             try { localStorage.setItem("school_sub_ay_reset_at_v1", String(serverResetAt)); } catch (e) {}
             TEACHERS_DATA = serverData.customSchedule || {};
+            if (typeof sanitizeAllTeacherSubjects === "function") sanitizeAllTeacherSubjects(TEACHERS_DATA);
             state.homeroomMap = serverData.homeroomMap || {};
             state.classList = Array.isArray(serverData.classList) ? serverData.classList : [];
             state.classGrades = serverData.classGrades || {};
@@ -16030,8 +16828,21 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
                 try { localStorage.setItem(STORAGE_KEY_CLASS_GRADES, JSON.stringify(state.classGrades)); } catch (e) {}
                 idbSaveKey(STORAGE_KEY_CLASS_GRADES, state.classGrades);
             }
+            if (serverData.baseOverloadOverrides && typeof serverData.baseOverloadOverrides === "object") {
+                try { localStorage.setItem(STORAGE_KEY_BASE_OVERLOAD_OVERRIDES, JSON.stringify(serverData.baseOverloadOverrides)); } catch (e) {}
+                idbSaveKey(STORAGE_KEY_BASE_OVERLOAD_OVERRIDES, serverData.baseOverloadOverrides);
+            }
+            if (serverData.partTimeOverrides && typeof serverData.partTimeOverrides === "object") {
+                try { localStorage.setItem(STORAGE_KEY_PART_TIME_OVERRIDES, JSON.stringify(serverData.partTimeOverrides)); } catch (e) {}
+                idbSaveKey(STORAGE_KEY_PART_TIME_OVERRIDES, serverData.partTimeOverrides);
+            }
+            if (serverData.xiaohuaConfig && typeof serverData.xiaohuaConfig === "object") {
+                try { localStorage.setItem(STORAGE_KEY_XIAOHUA_CONFIG, JSON.stringify(serverData.xiaohuaConfig)); } catch (e) {}
+                idbSaveKey(STORAGE_KEY_XIAOHUA_CONFIG, serverData.xiaohuaConfig);
+            }
             if (serverData.customSchedule && typeof serverData.customSchedule === "object" && Object.keys(serverData.customSchedule).length > 0) {
                 TEACHERS_DATA = serverData.customSchedule;
+                if (typeof sanitizeAllTeacherSubjects === "function") sanitizeAllTeacherSubjects(TEACHERS_DATA);
                 try { localStorage.setItem(STORAGE_KEY_CUSTOM_SCHEDULE, JSON.stringify(TEACHERS_DATA)); } catch (e) {}
                 idbSaveKey(STORAGE_KEY_CUSTOM_SCHEDULE, TEACHERS_DATA);
             }
@@ -16055,17 +16866,44 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
             });
         }
 
+        const prevAppliedTs = lastAppliedServerTimestamp;
         lastAppliedServerTimestamp = Math.max(lastAppliedServerTimestamp, serverData.updatedAt || Date.now());
         try { localStorage.setItem(STORAGE_KEY_CLOUD_UPDATED_AT, String(lastAppliedServerTimestamp)); } catch (e) {}
 
-        renderAll();
-        if (typeof renderHomeroomTab === "function") renderHomeroomTab();
-        if (typeof renderMonthlyReport === "function") renderMonthlyReport();
-        if (typeof renderDataManageTab === "function") renderDataManageTab();
-        if (typeof updateAdminPendingLeaveBadges === "function") updateAdminPendingLeaveBadges();
-        if (typeof renderAdminLeaveApprovalTab === "function") renderAdminLeaveApprovalTab();
-        if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(true);
-        updateStorageHealthIndicator();
+        const hasServerUpdate = !silent || !cloudInitialPullCompleted || (serverData.updatedAt || 0) > prevAppliedTs || foundNewLocalAppsNotOnServer;
+
+        if (hasServerUpdate) {
+            const activeEl = document.activeElement;
+            const activeInSettings = activeEl && activeEl.closest && activeEl.closest("#teacherLimitsTbody");
+            const activeInHomeroom = activeEl && activeEl.closest && activeEl.closest("#homeroomTableTbody");
+            const activeInReport = activeEl && activeEl.closest && activeEl.closest("#tab-report");
+            const activeInDispatch = activeEl && activeEl.closest && activeEl.closest("#tab-dispatch") && /^(INPUT|SELECT|TEXTAREA)$/.test(activeEl.tagName);
+            const activeInAuthSel = activeEl && (activeEl.id === "authTeacherSelect" || activeEl.id === "authTeacherSearchInput");
+
+            if (!silent || !activeInDispatch) {
+                renderAll();
+            }
+            if (typeof populateTeacherSelects === "function" && (!silent || !activeInDispatch)) {
+                populateTeacherSelects();
+            }
+            if (typeof populateAuthAndPortalTeacherSelects === "function" && (!silent || !activeInAuthSel)) {
+                const authKw = document.getElementById("authTeacherSearchInput")?.value || "";
+                populateAuthAndPortalTeacherSelects(authKw);
+            }
+            if (typeof renderHomeroomTab === "function" && (!silent || !activeInHomeroom)) {
+                renderHomeroomTab();
+            }
+            if (typeof renderMonthlyReport === "function" && (!silent || !activeInReport)) {
+                renderMonthlyReport();
+            }
+            if (typeof renderDataManageTab === "function" && (!silent || !activeInSettings)) {
+                renderDataManageTab();
+            }
+            if (typeof updateAdminPendingLeaveBadges === "function") updateAdminPendingLeaveBadges();
+            if (typeof renderAdminLeaveApprovalTab === "function") renderAdminLeaveApprovalTab();
+            if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(true);
+            updateStorageHealthIndicator();
+        }
 
         if (!silent) {
             const pendingCnt = (state.leaveApplications || []).filter(a => a.status === "pending").length;
@@ -16092,11 +16930,15 @@ async function readChunkedCloudString(baseUrl) {
             for (let i = 1; i < parsed.totalParts; i++) {
                 partPromises.push(
                     fetch(`${baseUrl}_part_${i}?t=${Date.now()}`, { cache: "no-store" })
-                        .then(r => (r.ok ? r.text() : ""))
-                        .then(t => t.trim())
+                        .then(async r => (r.ok ? (await r.text()).trim() : null))
+                        .catch(() => null)
                 );
             }
             const restParts = await Promise.all(partPromises);
+            if (restParts.some(p => !p)) {
+                console.warn("Incomplete cloud shard read; skipping merge to prevent partial data.");
+                return null;
+            }
             return (parsed.part0 || "") + restParts.join("");
         }
         return rawText;
@@ -16127,10 +16969,14 @@ async function writeChunkedCloudString(baseUrl, b64Body) {
                 method: "POST",
                 headers: { "Content-Type": "text/plain" },
                 body: chunks[i]
-            })
+            }).catch(() => ({ ok: false }))
         );
     }
-    await Promise.all(partWrites);
+    const partResults = await Promise.all(partWrites);
+    if (partResults.some(r => !r || !r.ok)) {
+        console.warn("Cloud shard write failed; aborting manifest update to keep cloud consistent.");
+        return false;
+    }
 
     const manifestJson = JSON.stringify({
         __chunked: true,
@@ -16209,8 +17055,9 @@ async function pushStateToCloudServer(silent) {
         }
 
         if (ok) {
-            lastAppliedServerTimestamp = nowTs;
-            try { localStorage.setItem(STORAGE_KEY_CLOUD_UPDATED_AT, String(nowTs)); } catch (e) {}
+            hasPendingLocalAdminWrite = false;
+            lastAppliedServerTimestamp = Math.max(lastAppliedServerTimestamp, payload.updatedAt || nowTs);
+            try { localStorage.setItem(STORAGE_KEY_CLOUD_UPDATED_AT, String(lastAppliedServerTimestamp)); } catch (e) {}
             setCloudStatusBadge(true, true);
             if (!silent) {
                 showToast("☁️ 已成功将当前数据实时同步至校外云端数据库！");
@@ -16367,7 +17214,7 @@ window.copyTeacherCloudAutoLink = function() {
 function startCloudPollTimer() {
     if (cloudPollInterval) clearInterval(cloudPollInterval);
     cloudPollInterval = setInterval(() => {
-        if (!document.hidden && !cloudSyncInProgress) {
+        if (!document.hidden && !cloudSyncInProgress && !cloudSyncTimer && !hasPendingLocalAdminWrite) {
             pullStateFromCloudServer(false, true);
         }
     }, 8000);
@@ -16381,7 +17228,7 @@ window.initLanSyncEngine = async function() {
     startCloudPollTimer();
 
     window.addEventListener("focus", () => {
-        if (!cloudSyncInProgress) {
+        if (!cloudSyncInProgress && !cloudSyncTimer && !hasPendingLocalAdminWrite) {
             pullStateFromCloudServer(false, true);
         }
     });
@@ -17138,10 +17985,33 @@ window.submitTeacherLeaveApplication = async function() {
         submitBtn.innerHTML = "⏳ 正在同步至教务处云端... / Syncing to Cloud...";
     }
 
+    let cloudSynced = false;
     try {
         saveLeaveApplications();
         if (typeof pushStateToCloudServer === "function") {
-            await pushStateToCloudServer(true);
+            for (let attempt = 0; attempt < 3; attempt++) {
+                const pushed = await pushStateToCloudServer(true);
+                if (pushed) {
+                    // Post-write read-back verification so simultaneous submissions by multiple teachers never overwrite each other
+                    await new Promise(r => setTimeout(r, 250 + Math.floor(Math.random() * 350)));
+                    const verifyCloud = typeof fetchZeroConfigCloudState === "function" ? await fetchZeroConfigCloudState() : null;
+                    const verifiedOnCloud = Boolean(
+                        verifyCloud &&
+                        Array.isArray(verifyCloud.leaveApplications) &&
+                        verifyCloud.leaveApplications.some(a => a && a.id === appObj.id)
+                    );
+                    if (verifiedOnCloud) {
+                        cloudSynced = true;
+                        break;
+                    }
+                    // Another concurrent teacher wrote at the same millisecond: merge & re-push
+                    if (verifyCloud && verifyCloud.hasData) {
+                        mergeAndApplyCloudPayloadToLocal(verifyCloud, true);
+                    }
+                } else {
+                    await new Promise(r => setTimeout(r, 350 + Math.floor(Math.random() * 350)));
+                }
+            }
         }
     } finally {
         if (submitBtn) {
@@ -17156,7 +18026,10 @@ window.submitTeacherLeaveApplication = async function() {
     renderTeacherPortalHistory();
     renderAdminLeaveApprovalTab();
     switchTeacherPortalSubTab("tp-panel-history");
-    showToast(`🚀 已成功提交 ${teacherName} 老师于 ${dateStr} 的【${getBilingualLeaveTypeLabel(leaveType)}】申请（共 ${selectedPeriods.length} 节需代课），已同步至教务处！ | Leave application submitted & synced!`);
+    showToast(cloudSynced
+        ? `🚀 已成功提交 ${teacherName} 老师于 ${dateStr} 的【${getBilingualLeaveTypeLabel(leaveType)}】申请（共 ${selectedPeriods.length} 节需代课），已同步至教务处！ | Leave application submitted & synced!`
+        : `⚠️ 申请已暂存本机，当前网络波动将自动重试同步至教务处！ | Saved locally; will auto-retry cloud sync.`
+    );
 };
 
 window.withdrawMyLeaveApplication = function(appId) {

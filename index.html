@@ -4802,6 +4802,7 @@ async function initEnterpriseStorage() {
             const idbEmp = await idbGetKey(STORAGE_KEY_TEACHER_EMPLOYMENT);
             if (idbEmp && Object.keys(idbEmp).length > Object.keys(state.teacherEmployment || {}).length) {
                 state.teacherEmployment = idbEmp;
+                try { localStorage.setItem(STORAGE_KEY_TEACHER_EMPLOYMENT, JSON.stringify(state.teacherEmployment)); } catch (e) {}
                 restoredFromIdb = true;
             }
 
@@ -4820,13 +4821,6 @@ async function initEnterpriseStorage() {
             const idbGrades = await idbGetKey(STORAGE_KEY_CLASS_GRADES);
             if (idbGrades && Object.keys(idbGrades).length > Object.keys(state.classGrades || {}).length) {
                 state.classGrades = idbGrades;
-                restoredFromIdb = true;
-            }
-
-            const idbEmp = await idbGetKey(STORAGE_KEY_TEACHER_EMPLOYMENT);
-            if (idbEmp && Object.keys(idbEmp).length > Object.keys(state.teacherEmployment || {}).length) {
-                state.teacherEmployment = idbEmp;
-                try { localStorage.setItem(STORAGE_KEY_TEACHER_EMPLOYMENT, JSON.stringify(state.teacherEmployment)); } catch (e) {}
                 restoredFromIdb = true;
             }
 

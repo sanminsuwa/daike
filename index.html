@@ -1512,6 +1512,59 @@ body {
     }
 
     /* ----------------------------------------------------------------------
+       2c. Printing Principal All-Teachers Annual Summary (body.printing-principal-all)
+       ---------------------------------------------------------------------- */
+    body.printing-principal-all .top-header,
+    body.printing-principal-all .no-print,
+    body.printing-principal-all .modal-overlay,
+    body.printing-principal-all .tab-panel:not(#tab-principal-all) {
+        display: none !important;
+    }
+
+    body.printing-principal-all .main-container {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+    }
+
+    body.printing-principal-all #tab-principal-all {
+        display: block !important;
+    }
+
+    body.printing-principal-all #principalAllSheetContainer {
+        padding: 0 !important;
+        margin: 0 !important;
+        background: transparent !important;
+        overflow: visible !important;
+    }
+
+    body.printing-principal-all .official-sheet-paper {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 auto !important;
+        padding: 6mm 6mm !important;
+        width: 100% !important;
+        max-width: 285mm !important;
+        min-height: auto !important;
+        box-sizing: border-box !important;
+        background: #ffffff !important;
+    }
+
+    body.printing-principal-all .official-table {
+        width: 100% !important;
+        page-break-inside: auto !important;
+    }
+
+    body.printing-principal-all .official-table thead {
+        display: table-header-group !important;
+    }
+
+    body.printing-principal-all .official-table tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+
+    /* ----------------------------------------------------------------------
        3. Printing Daily Substitute Grid Sheet (body.printing-daily-grid)
        ---------------------------------------------------------------------- */
     body.printing-daily-grid .main-container,
@@ -2342,7 +2395,8 @@ body {
         </div>
         <nav class="nav-tabs" style="width:100%;">
             <button class="nav-tab" id="navTabTeacherPortal" data-target="tab-teacher-portal">📱 教师个人中心 (请假/代课/课表)</button>
-            <button class="nav-tab principal-only-nav" id="navTabPrincipalPortal" data-target="tab-principal" style="display:none;">🎓 教师全年请假记录查阅</button>
+            <button class="nav-tab principal-only-nav" id="navTabPrincipalPortal" data-target="tab-principal" style="display:none;">🎓 个别教师全年请假记录</button>
+            <button class="nav-tab principal-only-nav" id="navTabPrincipalAllPortal" data-target="tab-principal-all" style="display:none;">📊 全体教师请假记录</button>
             <button class="nav-tab admin-only-nav active" data-target="tab-dispatch">📋 智能派代课</button>
             <button class="nav-tab admin-only-nav" id="navTabLeaveApproval" data-target="tab-leave-approval">
                 📩 教师请假审批 <span id="navLeavePendingBadge" style="display:none; background:#ef4444; color:#fff; border-radius:999px; padding:1px 7px; font-size:11px; font-weight:800; margin-left:4px;">0</span>
@@ -3881,6 +3935,30 @@ body {
                 <div id="principalBatchChecklist" class="panel-body" style="padding:12px 16px; display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; max-height:240px; overflow-y:auto;"></div>
             </div>
             <div id="principalSheetContainer" style="background:#e2e8f0; padding:18px 10px; border-radius:12px; overflow-x:auto;"></div>
+        </section>
+        <!-- TAB 7: Principal All-Teachers Annual Leave Overview (📊 全体教师全年请假记录) -->
+        <section id="tab-principal-all" class="tab-panel">
+            <div class="control-card no-print" style="justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px;">
+                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
+                    <div class="control-group" style="min-width:120px;">
+                        <label for="principalAllYearInput">📅 查阅年份 / Year</label>
+                        <input type="number" id="principalAllYearInput" class="form-input" style="width:110px; font-weight:700;" min="2020" max="2099" value="2026" onchange="renderPrincipalAllTeachersSheet()">
+                    </div>
+                    <div class="control-group" style="min-width:210px;">
+                        <label for="principalAllSearchInput">🔍 搜索教师姓名 / Search Teacher</label>
+                        <input type="text" id="principalAllSearchInput" class="form-input" placeholder="输入姓名筛选..." oninput="renderPrincipalAllTeachersSheet()">
+                    </div>
+                    <label style="cursor:pointer; font-size:13px; font-weight:600; display:flex; align-items:center; gap:6px; margin-bottom:8px;">
+                        <input type="checkbox" id="chkPrincipalAllOnlyWithLeaves" onchange="renderPrincipalAllTeachersSheet()">
+                        仅显示本年有请假记录的老师
+                    </label>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary" onclick="printPrincipalAllTeachersSummary()">🖨️ 列印 / 另存 PDF (横向 A4)</button>
+                    <button type="button" class="btn btn-success" onclick="exportPrincipalAllTeachersExcel()">📥 汇出 Excel (.xlsx)</button>
+                </div>
+            </div>
+            <div id="principalAllSheetContainer" style="background:#e2e8f0; padding:18px 10px; border-radius:12px; overflow-x:auto;"></div>
         </section>
     </main>
 
@@ -5989,6 +6067,7 @@ function bindEvents() {
             if (targetId === "tab-report") renderMonthlyReport();
             if (targetId === "tab-timetable") renderTeacherTimetable();
             if (targetId === "tab-principal" && typeof renderPrincipalLeaveSheet === "function") renderPrincipalLeaveSheet();
+            if (targetId === "tab-principal-all" && typeof renderPrincipalAllTeachersSheet === "function") renderPrincipalAllTeachersSheet();
             if (targetId === "tab-settings") {
                 renderDataManageTab();
                 if (typeof updateStorageHealthIndicator === "function") updateStorageHealthIndicator();
@@ -10097,21 +10176,26 @@ window.addEventListener("beforeprint", function() {
     const slipsModal = document.getElementById("printSlipsModal");
     const reportModal = document.getElementById("printReportModal");
     const principalTab = document.getElementById("tab-principal");
-    if (document.body.classList.contains("printing-principal") || (principalTab && principalTab.classList.contains("active") && (!gridModal || gridModal.style.display !== "flex") && (!slipsModal || slipsModal.style.display !== "flex") && (!reportModal || reportModal.style.display !== "flex"))) {
+    const principalAllTab = document.getElementById("tab-principal-all");
+    if (document.body.classList.contains("printing-principal-all") || (principalAllTab && principalAllTab.classList.contains("active") && (!gridModal || gridModal.style.display !== "flex") && (!slipsModal || slipsModal.style.display !== "flex") && (!reportModal || reportModal.style.display !== "flex"))) {
+        document.body.classList.add("printing-principal-all");
+        document.body.classList.remove("printing-slips", "printing-report", "printing-daily-grid", "printing-principal");
+        setDynamicPrintOrientation("landscape");
+    } else if (document.body.classList.contains("printing-principal") || (principalTab && principalTab.classList.contains("active") && (!gridModal || gridModal.style.display !== "flex") && (!slipsModal || slipsModal.style.display !== "flex") && (!reportModal || reportModal.style.display !== "flex"))) {
         document.body.classList.add("printing-principal");
-        document.body.classList.remove("printing-slips", "printing-report", "printing-daily-grid");
+        document.body.classList.remove("printing-slips", "printing-report", "printing-daily-grid", "printing-principal-all");
         setDynamicPrintOrientation("portrait");
     } else if (gridModal && gridModal.style.display === "flex") {
         document.body.classList.add("printing-daily-grid");
-        document.body.classList.remove("printing-slips", "printing-report", "printing-principal");
+        document.body.classList.remove("printing-slips", "printing-report", "printing-principal", "printing-principal-all");
         setDynamicPrintOrientation("landscape");
     } else if (slipsModal && slipsModal.style.display === "flex") {
         document.body.classList.add("printing-slips");
-        document.body.classList.remove("printing-report", "printing-daily-grid", "printing-principal");
+        document.body.classList.remove("printing-report", "printing-daily-grid", "printing-principal", "printing-principal-all");
         setDynamicPrintOrientation("portrait");
     } else if (reportModal && reportModal.style.display === "flex") {
         document.body.classList.add("printing-report");
-        document.body.classList.remove("printing-slips", "printing-daily-grid", "printing-principal");
+        document.body.classList.remove("printing-slips", "printing-daily-grid", "printing-principal", "printing-principal-all");
         setDynamicPrintOrientation("portrait");
     } else {
         // Fallback: If user triggers Ctrl+P or print directly, automatically prepare 15-in-1 slips so it never prints blank
@@ -10124,7 +10208,7 @@ window.addEventListener("beforeprint", function() {
 });
 
 window.addEventListener("afterprint", function() {
-    document.body.classList.remove("printing-slips", "printing-report", "printing-daily-grid", "printing-principal");
+    document.body.classList.remove("printing-slips", "printing-report", "printing-daily-grid", "printing-principal", "printing-principal-all");
     setDynamicPrintOrientation(null);
 });
 
@@ -16997,6 +17081,7 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
             if (typeof renderAdminLeaveApprovalTab === "function") renderAdminLeaveApprovalTab();
             if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(true);
             if (typeof renderPrincipalLeaveSheet === "function") renderPrincipalLeaveSheet();
+            if (typeof renderPrincipalAllTeachersSheet === "function") renderPrincipalAllTeachersSheet();
             updateStorageHealthIndicator();
         }
 
@@ -17307,12 +17392,19 @@ window.copyTeacherCloudAutoLink = function() {
 };
 
 function startCloudPollTimer() {
-    if (cloudPollInterval) clearInterval(cloudPollInterval);
-    cloudPollInterval = setInterval(() => {
-        if (!document.hidden && !cloudSyncInProgress && !cloudSyncTimer && !hasPendingLocalAdminWrite) {
-            pullStateFromCloudServer(false, true);
-        }
-    }, 8000);
+    if (cloudPollInterval) clearTimeout(cloudPollInterval);
+    const scheduleNext = () => {
+        const isAdminRole = window.currentUserSession && window.currentUserSession.loggedIn && window.currentUserSession.role === "admin";
+        const baseMs = isAdminRole ? 10000 : 25000;
+        const jitterMs = Math.floor(Math.random() * 5000);
+        cloudPollInterval = setTimeout(async () => {
+            if (!document.hidden && !cloudSyncInProgress && !cloudSyncTimer && !hasPendingLocalAdminWrite) {
+                await pullStateFromCloudServer(false, true);
+            }
+            scheduleNext();
+        }, baseMs + jitterMs);
+    };
+    scheduleNext();
 }
 
 window.initLanSyncEngine = async function() {
@@ -17719,6 +17811,7 @@ function applyRoleUI(switchDefaultTab) {
     const btnLogout = document.getElementById("btnHeaderLogout");
     const navPortalBtn = document.getElementById("navTabTeacherPortal");
     const navPrincipalBtn = document.getElementById("navTabPrincipalPortal");
+    const navPrincipalAllBtn = document.getElementById("navTabPrincipalAllPortal");
     const adminSwitchWrap = document.getElementById("tpAdminSwitchTeacherWrap");
     const mainTitleEl = document.getElementById("mainHeaderSystemTitle");
     const mainSubtitleEl = document.getElementById("mainHeaderSystemSubtitle");
@@ -17736,6 +17829,7 @@ function applyRoleUI(switchDefaultTab) {
             navPortalBtn.textContent = "📱 教师个人中心 (请假/代课/课表) | Teacher Self-Service Portal";
         }
         if (navPrincipalBtn) navPrincipalBtn.style.display = "none";
+        if (navPrincipalAllBtn) navPrincipalAllBtn.style.display = "none";
         if (adminSwitchWrap) adminSwitchWrap.style.display = "none";
         if (mainTitleEl) mainTitleEl.textContent = "教师请假系统 | Teacher Leave System";
         if (mainSubtitleEl) mainSubtitleEl.textContent = "安顺三民独中 (SEK. MEN. SAN MIN SUWA) · 教师自助请假、代课与课表查询系统 | Teacher Self-Service Leave, Substitute & Timetable Portal";
@@ -17747,6 +17841,7 @@ function applyRoleUI(switchDefaultTab) {
         if (btnLogout) btnLogout.textContent = "🚪 切换/退出 / Logout";
         if (navPortalBtn) navPortalBtn.style.display = "none";
         if (navPrincipalBtn) navPrincipalBtn.style.display = "inline-flex";
+        if (navPrincipalAllBtn) navPrincipalAllBtn.style.display = "inline-flex";
         if (adminSwitchWrap) adminSwitchWrap.style.display = "none";
         if (mainTitleEl) mainTitleEl.textContent = "校长查阅系统 | Principal Leave Records Portal";
         if (mainSubtitleEl) mainSubtitleEl.textContent = "安顺三民独中 (SEK. MEN. SAN MIN SUWA) · 全校教师全年请假记录查阅与审批核对";
@@ -17761,6 +17856,7 @@ function applyRoleUI(switchDefaultTab) {
             navPortalBtn.textContent = "📱 教师个人中心 (请假/代课/课表)";
         }
         if (navPrincipalBtn) navPrincipalBtn.style.display = "inline-flex";
+        if (navPrincipalAllBtn) navPrincipalAllBtn.style.display = "inline-flex";
         if (adminSwitchWrap) adminSwitchWrap.style.display = "flex";
         if (mainTitleEl) mainTitleEl.textContent = "请假和排代课系统";
         if (mainSubtitleEl) mainSubtitleEl.textContent = "安顺三民独中 (SEK. MEN. SAN MIN SUWA) · 支持校外网络 (4G/5G/Wi-Fi) 手机与平板自助请假与云端同步";
@@ -17775,6 +17871,7 @@ function applyRoleUI(switchDefaultTab) {
             navPortalBtn.textContent = "📱 教师个人中心 (请假/代课/课表) | Teacher Portal";
         }
         if (navPrincipalBtn) navPrincipalBtn.style.display = "none";
+        if (navPrincipalAllBtn) navPrincipalAllBtn.style.display = "none";
         if (mainTitleEl) mainTitleEl.textContent = "三民独中请假和排代课系统 | San Min Leave & Substitute System";
         if (mainSubtitleEl) mainSubtitleEl.textContent = "安顺三民独中 (SEK. MEN. SAN MIN SUWA) · 支持校外网络 (4G/5G/Wi-Fi) 手机与平板自助请假与云端同步";
         document.title = "三民独中请假和排代课系统 | San Min Leave & Substitute System";
@@ -17801,6 +17898,7 @@ function applyRoleUI(switchDefaultTab) {
     }
     renderTeacherPortalAll(true);
     if (isPrincipal && typeof renderPrincipalLeaveSheet === "function") renderPrincipalLeaveSheet();
+    if (isPrincipal && typeof renderPrincipalAllTeachersSheet === "function") renderPrincipalAllTeachersSheet();
     updateAdminPendingLeaveBadges();
 }
 
@@ -18216,6 +18314,9 @@ window.submitTeacherLeaveApplication = async function() {
     renderTeacherPortalHistory();
     renderAdminLeaveApprovalTab();
     switchTeacherPortalSubTab("tp-panel-history");
+    if (!cloudSynced && typeof pushStateToCloudServer === "function") {
+        setTimeout(() => { pushStateToCloudServer(true); }, 3000);
+    }
     showToast(cloudSynced
         ? `🚀 已成功提交 ${teacherName} 老师于 ${dateStr} 的【${getBilingualLeaveTypeLabel(leaveType)}】申请（共 ${selectedPeriods.length} 节需代课），已同步至教务处！ | Leave application submitted & synced!`
         : `⚠️ 申请已暂存本机，当前网络波动将自动重试同步至教务处！ | Saved locally; will auto-retry cloud sync.`
@@ -19194,6 +19295,221 @@ window.printAllPrincipalTeachers = function() {
         return;
     }
     executePrincipalPrintTeachers(teacherNames);
+};
+
+window.renderPrincipalAllTeachersSheet = function() {
+    const container = document.getElementById("principalAllSheetContainer");
+    if (!container) return;
+
+    const yearEl = document.getElementById("principalAllYearInput");
+    if (yearEl && !yearEl.value) {
+        yearEl.value = (state.selectedDate || new Date().toISOString().slice(0, 10)).slice(0, 4);
+    }
+    const yearStr = (yearEl && yearEl.value) ? String(yearEl.value).trim() : new Date().getFullYear().toString();
+    const kw = (document.getElementById("principalAllSearchInput")?.value || "").trim().toLowerCase();
+    const onlyWithLeaves = Boolean(document.getElementById("chkPrincipalAllOnlyWithLeaves")?.checked);
+
+    const teacherNames = Object.keys(TEACHERS_DATA || {}).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
+    const shortTypeLabel = {
+        "公假": "公",
+        "事假": "事",
+        "病假": "病",
+        "早退公假": "早退公",
+        "早退事假": "早退事",
+        "特假": "特",
+        "丧假": "丧"
+    };
+    const typeColorStyle = {
+        "公假": "color:#1d4ed8;",
+        "事假": "color:#b45309;",
+        "病假": "color:#b91c1c;",
+        "早退公假": "color:#15803d;",
+        "早退事假": "color:#6d28d9;",
+        "特假": "color:#0e7490;",
+        "丧假": "color:#334155;"
+    };
+
+    const rowsData = [];
+    const grandByMonth = Array.from({ length: 12 }, () => 0);
+    const grandByType = {};
+    LEAVE_TYPES.forEach(lt => { grandByType[lt] = 0; });
+    let grandTotalDays = 0;
+
+    teacherNames.forEach(name => {
+        if (kw && !name.toLowerCase().includes(kw)) return;
+        const { sortedDays } = getPrincipalTeacherYearLeaves(name, yearStr);
+        if (onlyWithLeaves && sortedDays.length === 0) return;
+
+        const months = Array.from({ length: 12 }, () => ({}));
+        const yearByType = {};
+        LEAVE_TYPES.forEach(lt => { yearByType[lt] = 0; });
+
+        sortedDays.forEach(d => {
+            const mIdx = Math.max(0, Math.min(11, (parseInt(String(d.date).slice(5, 7), 10) || 1) - 1));
+            const lt = LEAVE_TYPES.includes(d.leaveType) ? d.leaveType : "事假";
+            months[mIdx][lt] = (months[mIdx][lt] || 0) + 1;
+            yearByType[lt] = (yearByType[lt] || 0) + 1;
+            grandByMonth[mIdx] += 1;
+            grandByType[lt] = (grandByType[lt] || 0) + 1;
+            grandTotalDays += 1;
+        });
+
+        rowsData.push({
+            name,
+            months,
+            yearByType,
+            totalDays: sortedDays.length
+        });
+    });
+
+    const formatMonthCell = (mMap) => {
+        const parts = [];
+        LEAVE_TYPES.forEach(lt => {
+            const cnt = mMap[lt] || 0;
+            if (cnt > 0) {
+                parts.push(`<div style="font-size:10.5px; line-height:1.25; font-weight:700; ${typeColorStyle[lt] || ""}">${shortTypeLabel[lt] || lt}${cnt}天</div>`);
+            }
+        });
+        return parts.length > 0 ? parts.join("") : `<span style="color:#cbd5e1;">-</span>`;
+    };
+
+    const formatYearTypeCell = (yMap) => {
+        const parts = [];
+        LEAVE_TYPES.forEach(lt => {
+            const cnt = yMap[lt] || 0;
+            if (cnt > 0) {
+                parts.push(`<span style="display:inline-block; margin-right:5px; font-size:10.5px; font-weight:700; ${typeColorStyle[lt] || ""}">${lt}${cnt}天</span>`);
+            }
+        });
+        return parts.length > 0 ? parts.join("") : `<span style="color:#cbd5e1;">-</span>`;
+    };
+
+    const bodyRowsHtml = rowsData.length === 0
+        ? `<tr><td colspan="16" style="padding:20px; color:#64748b; text-align:center;">暂无符合条件的教师请假记录</td></tr>`
+        : rowsData.map((r, idx) => `
+            <tr>
+                <td style="text-align:center; font-size:11px; padding:4px 3px;">${idx + 1}</td>
+                <td style="text-align:center; font-weight:700; font-size:11.5px; padding:4px 5px; white-space:nowrap;">${r.name}</td>
+                ${r.months.map(mMap => `<td style="text-align:center; padding:3px 2px; vertical-align:middle;">${formatMonthCell(mMap)}</td>`).join("")}
+                <td style="text-align:left; padding:3px 5px; vertical-align:middle; line-height:1.35;">${formatYearTypeCell(r.yearByType)}</td>
+                <td style="text-align:center; font-weight:800; font-size:12px; padding:4px 3px; white-space:nowrap;">${r.totalDays > 0 ? `${r.totalDays} 天` : "-"}</td>
+            </tr>
+        `).join("");
+
+    const grandSummaryStr = LEAVE_TYPES.filter(lt => grandByType[lt] > 0).map(lt => `${lt}${grandByType[lt]}天`).join("、") || "0";
+
+    container.innerHTML = `
+        <div class="official-sheet-paper" style="width:297mm; max-width:100%; min-height:auto; padding:8mm 8mm; font-family:'SimSun','NSimSun','Microsoft YaHei',serif;">
+            <div style="text-align:center; font-size:19px; font-weight:800; letter-spacing:0.5px; margin-bottom:4px;">
+                安顺三民独中 ${yearStr} 年全体教师请假记录总表
+            </div>
+            <div style="text-align:center; font-size:12px; color:#334155; margin-bottom:10px;">
+                统计范围：${yearStr}-01 至 ${yearStr}-12 ｜ 共 ${rowsData.length} 位老师 ｜ 累计请假总天数：<strong>${grandTotalDays} 天</strong>（${grandSummaryStr}）
+            </div>
+            <table class="official-table" style="width:100%; border-collapse:collapse; font-size:11px; margin-top:0;">
+                <thead>
+                    <tr>
+                        <th style="width:28px; padding:5px 2px;">序号</th>
+                        <th style="width:66px; padding:5px 4px;">教师姓名</th>
+                        <th style="padding:5px 2px;">1月</th>
+                        <th style="padding:5px 2px;">2月</th>
+                        <th style="padding:5px 2px;">3月</th>
+                        <th style="padding:5px 2px;">4月</th>
+                        <th style="padding:5px 2px;">5月</th>
+                        <th style="padding:5px 2px;">6月</th>
+                        <th style="padding:5px 2px;">7月</th>
+                        <th style="padding:5px 2px;">8月</th>
+                        <th style="padding:5px 2px;">9月</th>
+                        <th style="padding:5px 2px;">10月</th>
+                        <th style="padding:5px 2px;">11月</th>
+                        <th style="padding:5px 2px;">12月</th>
+                        <th style="width:135px; padding:5px 4px;">全年假别天数汇总</th>
+                        <th style="width:48px; padding:5px 2px;">总天数</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${bodyRowsHtml}
+                    <tr class="total-row" style="background:#f8fafc;">
+                        <td colspan="2" style="text-align:center; padding:5px 4px;">全校月度合计</td>
+                        ${grandByMonth.map(cnt => `<td style="text-align:center; padding:4px 2px; font-weight:800;">${cnt > 0 ? cnt + "天" : "-"}</td>`).join("")}
+                        <td style="text-align:left; padding:4px 5px; font-size:10.5px;">${grandSummaryStr}</td>
+                        <td style="text-align:center; padding:4px 3px; font-weight:800;">${grandTotalDays} 天</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    `;
+};
+
+window.printPrincipalAllTeachersSummary = function() {
+    renderPrincipalAllTeachersSheet();
+    document.body.classList.add("printing-principal-all");
+    document.body.classList.remove("printing-principal", "printing-report", "printing-slips", "printing-daily-grid");
+    if (typeof setDynamicPrintOrientation === "function") setDynamicPrintOrientation("landscape");
+
+    const cleanup = () => {
+        document.body.classList.remove("printing-principal-all");
+        if (typeof setDynamicPrintOrientation === "function") setDynamicPrintOrientation(null);
+    };
+
+    window.addEventListener("afterprint", cleanup, { once: true });
+    setTimeout(() => {
+        window.print();
+    }, 60);
+    setTimeout(() => {
+        if (document.body.classList.contains("printing-principal-all")) cleanup();
+    }, 60000);
+};
+
+window.exportPrincipalAllTeachersExcel = function() {
+    const yearEl = document.getElementById("principalAllYearInput");
+    const yearStr = (yearEl && yearEl.value) ? String(yearEl.value).trim() : new Date().getFullYear().toString();
+    const teacherNames = Object.keys(TEACHERS_DATA || {}).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
+
+    const headers = ["序号", "教师姓名", "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月", ...LEAVE_TYPES.map(lt => `${lt}(天)`), "全年总天数"];
+    const aoa = [
+        [`安顺三民独中 ${yearStr} 年全体教师请假记录总表`],
+        [],
+        headers
+    ];
+
+    teacherNames.forEach((name, idx) => {
+        const { sortedDays } = getPrincipalTeacherYearLeaves(name, yearStr);
+        const months = Array.from({ length: 12 }, () => ({}));
+        const byType = {};
+        LEAVE_TYPES.forEach(lt => { byType[lt] = 0; });
+        sortedDays.forEach(d => {
+            const mIdx = Math.max(0, Math.min(11, (parseInt(String(d.date).slice(5, 7), 10) || 1) - 1));
+            const lt = LEAVE_TYPES.includes(d.leaveType) ? d.leaveType : "事假";
+            months[mIdx][lt] = (months[mIdx][lt] || 0) + 1;
+            byType[lt] = (byType[lt] || 0) + 1;
+        });
+        const monthCells = months.map(mMap => {
+            const parts = LEAVE_TYPES.filter(lt => mMap[lt] > 0).map(lt => `${lt}${mMap[lt]}天`);
+            return parts.join(" / ") || "-";
+        });
+        aoa.push([
+            idx + 1,
+            name,
+            ...monthCells,
+            ...LEAVE_TYPES.map(lt => byType[lt] || 0),
+            sortedDays.length
+        ]);
+    });
+
+    if (typeof XLSX === "undefined") {
+        const csv = "\uFEFF" + aoa.map(row => row.map(c => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+        downloadCSV(csv, `${yearStr}年_全体教师全年请假记录总表.csv`);
+        showToast(`📥 已汇出 ${yearStr}年全体教师请假记录总表 (CSV)`);
+        return;
+    }
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: headers.length - 1 } }];
+    XLSX.utils.book_append_sheet(wb, ws, "全体教师全年请假总表");
+    XLSX.writeFile(wb, `${yearStr}年_全体教师全年请假记录总表.xlsx`);
+    showToast(`🎉 已汇出【${yearStr}年 全体教师请假记录总表】Excel 报表！`);
 };
 
 if (document.readyState === "loading") {

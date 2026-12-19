@@ -3559,7 +3559,7 @@ body {
                                 <th>原课表每周节数</th>
                                 <th>每周课节顶限 (可单独修改)</th>
                                 <th>每周可免超节代课额度</th>
-                                <th style="min-width:170px;">🔑 个人登录密码 (默认 1234)</th>
+                                <th style="min-width:170px;">🔑 个人登录密码</th>
                                 <th style="min-width:200px;">📧 老师 Email 邮箱 (输入自动保存)</th>
                                 <th style="width:160px;">操作 (排课表 / 删减老师)</th>
                             </tr>
@@ -4512,6 +4512,7 @@ const LEAVE_TYPES = ["公假", "事假", "病假", "处理校务", "办活动", 
 // 全系统统一删除验证密码与教务管理页面访问密码
 const SYSTEM_DELETE_PASSWORD = "shanchu";
 const JIAOWUCHU_PAGE_PASSWORD = "jiaowuchu";
+const TEACHER_PWD_EDIT_AUTH_PASSWORD = "jiaowuzhuren";
 
 // 受密码保护的教务管理页面列表
 const PROTECTED_NAV_TABS = {
@@ -11598,8 +11599,8 @@ function renderDataManageTab() {
                             value="${pwdVal}" title="直接修改 ${name} 老师的个人登录密码"
                             onchange="updateSingleTeacherPassword('${name}', this.value)">
                         ${isCustomPwd
-                            ? `<button type="button" class="btn btn-outline-secondary btn-sm" style="padding:2px 6px; font-size:11px;" onclick="resetSingleTeacherPassword('${name}')" title="重置为初始密码 1234">重置</button>`
-                            : `<span class="text-muted text-sm" style="font-size:11px;">默认</span>`}
+                            ? `<button type="button" class="btn btn-outline-secondary btn-sm" style="padding:2px 6px; font-size:11px;" onclick="resetSingleTeacherPassword('${name}')" title="重置密码（需验证密码）">重置</button>`
+                            : ""}
                     </div>
                 </td>
                 <td>
@@ -11624,14 +11625,14 @@ function renderDataManageTab() {
 
 function verifyPasswordResetAuth(actionDesc) {
     const input = prompt(
-        `🔒【教务处安全验证】\n\n${actionDesc}\n请输入教务处管理员验证密码以继续：`,
+        `🔒【密码修改安全验证】\n\n${actionDesc}\n请输入授权验证密码以继续：`,
         ""
     );
     if (input === null) {
-        showToast("ℹ️ 已取消密码重置操作");
+        showToast("ℹ️ 已取消密码修改操作");
         return false;
     }
-    if (input.trim() !== JIAOWUCHU_PAGE_PASSWORD) {
+    if (input.trim() !== TEACHER_PWD_EDIT_AUTH_PASSWORD) {
         alert("❌ 验证密码错误，无法修改或重置老师密码！");
         showToast("❌ 验证密码错误");
         return false;

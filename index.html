@@ -2337,6 +2337,10 @@ body {
                     <span style="font-size:11.5px; color:#1d4ed8;">Full access to smart substitute dispatch, teacher leave approval, timetable adjustment, form teacher setup, monthly claim reports &amp; teacher password management.</span>
                 </div>
                 <div class="auth-form-group">
+                    <label for="authAdminUsernameInput">👤 教务处管理员账号 / Admin Username <span style="color:#ef4444;">*</span>：</label>
+                    <input type="text" id="authAdminUsernameInput" class="auth-input" placeholder="请输入教务处管理员账号 / Enter Admin Username..." autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('authAdminPasswordInput')?.focus()">
+                </div>
+                <div class="auth-form-group">
                     <label for="authAdminPasswordInput">🔒 教务处管理员密码 / Academic Affairs Admin Password <span style="color:#ef4444;">*</span>：</label>
                     <input type="password" id="authAdminPasswordInput" class="auth-input" placeholder="请输入教务处管理员密码 / Enter Admin Password..." onkeydown="if(event.key==='Enter') submitAdminLogin()">
                 </div>
@@ -3582,6 +3586,50 @@ body {
                     </div>
                 </div>
 
+                <!-- Feature 3.5: Academic Affairs Admin Accounts Management -->
+                <div id="adminAccountsManageCard" class="panel-card" style="grid-column: 1 / -1; border-left: 4px solid #2563eb;">
+                    <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <h3>🔐 教务处管理员账号密码管理 (为每位教务人员开设专属账密)</h3>
+                        <span id="adminAccountsCountBadge" class="badge badge-primary" style="font-size:12.5px; padding:4px 10px;">共 1 个管理员账号</span>
+                    </div>
+                    <div class="panel-body" style="padding: 16px;">
+                        <p class="text-secondary" style="margin:0 0 12px 0; font-size:13px;">
+                            在此为每位教务处工作人员开设独立的登录账号与密码（系统默认首个账号为 <strong>keethuang</strong>）。新增、改密或删除后将自动保存并同步至云端。
+                        </p>
+                        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; margin-bottom:14px;">
+                            <div class="control-group" style="min-width:170px;">
+                                <label for="newAdminUsernameInput">👤 管理员账号 (英文/数字) *</label>
+                                <input type="text" id="newAdminUsernameInput" class="form-input form-input-sm" placeholder="例如：keethuang">
+                            </div>
+                            <div class="control-group" style="min-width:170px;">
+                                <label for="newAdminDisplayNameInput">🏷️ 教务人员姓名/备注 (选填)</label>
+                                <input type="text" id="newAdminDisplayNameInput" class="form-input form-input-sm" placeholder="例如：黄老师 / 教务主任">
+                            </div>
+                            <div class="control-group" style="min-width:170px;">
+                                <label for="newAdminPasswordInput">🔑 登录密码 *</label>
+                                <input type="text" id="newAdminPasswordInput" class="form-input form-input-sm" placeholder="设置登录密码">
+                            </div>
+                            <div class="control-group">
+                                <button type="button" class="btn btn-primary btn-sm" onclick="addAdminAccount()">➕ 新增教务账号</button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="data-table" style="width:100%;">
+                                <thead>
+                                    <tr>
+                                        <th style="width:60px;">序号</th>
+                                        <th>管理员账号</th>
+                                        <th>姓名 / 备注</th>
+                                        <th>登录密码 (修改后自动保存)</th>
+                                        <th style="width:110px;">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminAccountsTbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Feature 4: Full System Backup, Enterprise Persistence & 1-Year Retention Center -->
                 <div class="panel-card" style="grid-column: 1 / -1; border-left: 4px solid #10b981;">
                     <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -4658,8 +4706,12 @@ const STORAGE_KEY_LEAVE_APPLICATIONS = "school_sub_leave_apps_v1";
 const STORAGE_KEY_CURRENT_SESSION = "school_sub_current_session_v1";
 const STORAGE_KEY_TEACHER_NO_SUB = "school_sub_teacher_nosub_v1";
 const STORAGE_KEY_TEACHER_EMPLOYMENT = "school_sub_teacher_employment_v1";
+const STORAGE_KEY_ADMIN_ACCOUNTS = "school_sub_admin_accounts_v1";
 
 const DEFAULT_TEACHER_PASSWORD = "1234";
+const DEFAULT_ADMIN_ACCOUNTS = {
+    keethuang: { password: "heng1985", displayName: "keethuang" }
+};
 
 const OVERLOAD_RATE_RM = 4;  // 超节代课津贴：每节 RM 4
 const TEACHING_RATE_RM = 10; // 授课津贴：每节 RM 10
@@ -4763,6 +4815,7 @@ let state = {
     teacherPasswords: {}, // teacherName -> personal login password string (defaults to "1234" if not set)
     teacherNoSub: {}, // teacherName -> true if part-time / excluded from being assigned as substitute teacher
     teacherEmployment: {}, // teacherName -> { type: 'full_time' | 'part_time', ratePerPeriod: number }
+    adminAccounts: {}, // username -> { password: string, displayName: string }
     leaveApplications: [], // [{ id, teacher, date, dayOfWeek, dayName, leaveType, leaveScope, reason, classNote, periods: [{ periodKey, periodLabel, periodTime, subject, className }], status: 'pending' | 'dispatched' | 'rejected', adminNote, createdAt, updatedAt }]
     homeroomMap: {}, // className -> teacherName (e.g. "J1S": "心怡")
     classList: [], // ordered array of school class names (editable/renamable)
@@ -4796,6 +4849,8 @@ function loadState() {
         if (savedNoSub) state.teacherNoSub = JSON.parse(savedNoSub);
         const savedEmp = localStorage.getItem(STORAGE_KEY_TEACHER_EMPLOYMENT);
         if (savedEmp) state.teacherEmployment = JSON.parse(savedEmp);
+        const savedAdminAccounts = localStorage.getItem(STORAGE_KEY_ADMIN_ACCOUNTS);
+        if (savedAdminAccounts) state.adminAccounts = JSON.parse(savedAdminAccounts);
         const savedLeaveApps = localStorage.getItem(STORAGE_KEY_LEAVE_APPLICATIONS);
         if (savedLeaveApps) state.leaveApplications = JSON.parse(savedLeaveApps);
         const savedHomeroom = localStorage.getItem(STORAGE_KEY_HOMEROOM);
@@ -4807,6 +4862,7 @@ function loadState() {
     } catch (e) {
         console.error("Failed to load state:", e);
     }
+    ensureDefaultAdminAccounts(false);
     const d = new Date(state.selectedDate + "T00:00:00");
     let dow = d.getDay();
     if (dow === 0 || dow === 6) dow = 1;
@@ -4975,6 +5031,14 @@ async function initEnterpriseStorage() {
             if (idbEmp && Object.keys(idbEmp).length > Object.keys(state.teacherEmployment || {}).length) {
                 state.teacherEmployment = idbEmp;
                 try { localStorage.setItem(STORAGE_KEY_TEACHER_EMPLOYMENT, JSON.stringify(state.teacherEmployment)); } catch (e) {}
+                restoredFromIdb = true;
+            }
+
+            const idbAdminAccounts = await idbGetKey(STORAGE_KEY_ADMIN_ACCOUNTS);
+            if (idbAdminAccounts && Object.keys(idbAdminAccounts).length > Object.keys(state.adminAccounts || {}).length) {
+                state.adminAccounts = idbAdminAccounts;
+                ensureDefaultAdminAccounts(false);
+                try { localStorage.setItem(STORAGE_KEY_ADMIN_ACCOUNTS, JSON.stringify(state.adminAccounts)); } catch (e) {}
                 restoredFromIdb = true;
             }
 
@@ -11655,6 +11719,7 @@ window.updateTeacherBaseWeekly = function(teacherName, valStr) {
 };
 
 function renderDataManageTab() {
+    if (typeof renderAdminAccountsTable === "function") renderAdminAccountsTable();
     if (sanitizeAllTeacherSubjects(TEACHERS_DATA)) {
         try { localStorage.setItem(STORAGE_KEY_CUSTOM_SCHEDULE, JSON.stringify(TEACHERS_DATA)); } catch (e) {}
         if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_CUSTOM_SCHEDULE, TEACHERS_DATA);
@@ -12714,6 +12779,7 @@ function buildFullBackupObject(customLabel) {
         classActivities: state.classActivities || [],
         leaveApplications: state.leaveApplications || [],
         teacherPasswords: state.teacherPasswords || {},
+        adminAccounts: state.adminAccounts || {},
         teacherNoSub: state.teacherNoSub || {},
         teacherEmployment: state.teacherEmployment || {},
         teacherLimits: state.teacherLimits || {},
@@ -12947,6 +13013,14 @@ function applyBackupObjectToSystem(data, mode) {
             ? { ...data.teacherPasswords, ...(state.teacherPasswords || {}) }
             : data.teacherPasswords;
         saveTeacherPasswords();
+    }
+
+    if (data.adminAccounts && typeof data.adminAccounts === "object") {
+        state.adminAccounts = isMerge
+            ? { ...data.adminAccounts, ...(state.adminAccounts || {}) }
+            : data.adminAccounts;
+        ensureDefaultAdminAccounts(false);
+        saveAdminAccounts(true);
     }
 
     if (data.teacherNoSub && typeof data.teacherNoSub === "object") {
@@ -16786,6 +16860,7 @@ function buildLanSyncPayload(timestampOverride) {
         teacherLimits: state.teacherLimits || {},
         teacherEmails: state.teacherEmails || {},
         teacherPasswords: state.teacherPasswords || {},
+        adminAccounts: state.adminAccounts || {},
         teacherNoSub: state.teacherNoSub || {},
         teacherEmployment: state.teacherEmployment || {},
         baseOverloadOverrides: typeof loadBaseOverloadOverrides === "function" ? loadBaseOverloadOverrides() : {},
@@ -16985,6 +17060,15 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
                 state.teacherEmployment = serverData.teacherEmployment;
                 try { localStorage.setItem(STORAGE_KEY_TEACHER_EMPLOYMENT, JSON.stringify(state.teacherEmployment)); } catch (e) {}
                 idbSaveKey(STORAGE_KEY_TEACHER_EMPLOYMENT, state.teacherEmployment);
+            }
+            if (serverData.adminAccounts && typeof serverData.adminAccounts === "object" && Object.keys(serverData.adminAccounts).length > 0) {
+                const recentlyEditedAdminAcct = (Date.now() - (lastLocalAdminAccountWriteAt || 0)) < 10000;
+                if (!recentlyEditedAdminAcct) {
+                    state.adminAccounts = serverData.adminAccounts;
+                    ensureDefaultAdminAccounts(false);
+                    try { localStorage.setItem(STORAGE_KEY_ADMIN_ACCOUNTS, JSON.stringify(state.adminAccounts)); } catch (e) {}
+                    idbSaveKey(STORAGE_KEY_ADMIN_ACCOUNTS, state.adminAccounts);
+                }
             }
             if (serverData.teacherEmails && typeof serverData.teacherEmails === "object" && Object.keys(serverData.teacherEmails).length > 0) {
                 state.teacherEmails = { ...(state.teacherEmails || {}), ...serverData.teacherEmails };
@@ -17472,6 +17556,176 @@ let tpDraftPeriods = {}; // periodKey -> { selected: boolean, periodKey, periodL
 let tpLastLoadedDate = "";
 let tpLastLoadedTeacher = "";
 
+let lastLocalAdminAccountWriteAt = 0;
+
+function ensureDefaultAdminAccounts(persistIfChanged) {
+    if (!state.adminAccounts || typeof state.adminAccounts !== "object" || Array.isArray(state.adminAccounts)) {
+        state.adminAccounts = {};
+    }
+    const keys = Object.keys(state.adminAccounts).filter(k => k && state.adminAccounts[k] && typeof state.adminAccounts[k].password === "string");
+    if (keys.length === 0) {
+        state.adminAccounts = {
+            keethuang: {
+                password: DEFAULT_ADMIN_ACCOUNTS.keethuang.password,
+                displayName: DEFAULT_ADMIN_ACCOUNTS.keethuang.displayName
+            }
+        };
+        if (persistIfChanged) {
+            try { localStorage.setItem(STORAGE_KEY_ADMIN_ACCOUNTS, JSON.stringify(state.adminAccounts)); } catch (e) {}
+            if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_ADMIN_ACCOUNTS, state.adminAccounts);
+        }
+        return true;
+    }
+    return false;
+}
+
+function saveAdminAccounts(skipSync) {
+    ensureDefaultAdminAccounts(false);
+    lastLocalAdminAccountWriteAt = Date.now();
+    try { localStorage.setItem(STORAGE_KEY_ADMIN_ACCOUNTS, JSON.stringify(state.adminAccounts)); } catch (e) {}
+    if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_ADMIN_ACCOUNTS, state.adminAccounts);
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
+    if (!skipSync && typeof scheduleCloudSync === "function") scheduleCloudSync();
+}
+
+function findAdminAccountEntry(rawUsername) {
+    ensureDefaultAdminAccounts(false);
+    const input = (rawUsername || "").trim();
+    if (!input) return null;
+    if (state.adminAccounts[input]) {
+        return { username: input, account: state.adminAccounts[input] };
+    }
+    const lower = input.toLowerCase();
+    const matchedKey = Object.keys(state.adminAccounts).find(k => k.toLowerCase() === lower);
+    if (matchedKey) {
+        return { username: matchedKey, account: state.adminAccounts[matchedKey] };
+    }
+    return null;
+}
+
+window.renderAdminAccountsTable = function() {
+    ensureDefaultAdminAccounts(false);
+    const tbody = document.getElementById("adminAccountsTbody");
+    const badge = document.getElementById("adminAccountsCountBadge");
+    const usernames = Object.keys(state.adminAccounts || {});
+    if (badge) badge.textContent = `共 ${usernames.length} 个管理员账号`;
+    if (!tbody) return;
+
+    const currentAdmin = (window.currentUserSession && window.currentUserSession.role === "admin")
+        ? (window.currentUserSession.adminUsername || "")
+        : "";
+
+    tbody.innerHTML = usernames.map((uname, idx) => {
+        const acct = state.adminAccounts[uname] || {};
+        const displayName = acct.displayName || "";
+        const pwd = acct.password || "";
+        const isCurrent = currentAdmin && currentAdmin.toLowerCase() === uname.toLowerCase();
+        const isOnlyOne = usernames.length <= 1;
+        const safeUnameAttr = uname.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+        const safeDispAttr = displayName.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+        const safePwdAttr = pwd.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+        const safeUnameJs = uname.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
+        return `
+            <tr>
+                <td style="text-align:center; font-weight:700;">${idx + 1}</td>
+                <td>
+                    <span style="font-weight:700; color:#1e3a8a;">${safeUnameAttr}</span>
+                    ${isCurrent ? '<span class="badge badge-success" style="margin-left:6px; font-size:11px;">当前登录</span>' : ""}
+                </td>
+                <td>
+                    <input type="text" class="form-input form-input-sm" value="${safeDispAttr}" placeholder="姓名/备注"
+                        onchange="updateAdminAccountDisplayName('${safeUnameJs}', this.value)">
+                </td>
+                <td>
+                    <input type="text" class="form-input form-input-sm" value="${safePwdAttr}" placeholder="输入新密码"
+                        onchange="updateAdminAccountPassword('${safeUnameJs}', this.value)">
+                </td>
+                <td>
+                    <button type="button" class="btn-icon-danger" ${isOnlyOne ? 'disabled title="至少需保留 1 个管理员账号"' : 'title="删除该管理员账号"'}
+                        onclick="deleteAdminAccount('${safeUnameJs}')">🗑️ 删除</button>
+                </td>
+            </tr>
+        `;
+    }).join("");
+};
+
+window.addAdminAccount = function() {
+    ensureDefaultAdminAccounts(false);
+    const unameEl = document.getElementById("newAdminUsernameInput");
+    const dispEl = document.getElementById("newAdminDisplayNameInput");
+    const pwdEl = document.getElementById("newAdminPasswordInput");
+
+    const username = (unameEl?.value || "").trim();
+    const displayName = (dispEl?.value || "").trim() || username;
+    const password = (pwdEl?.value || "").trim();
+
+    if (!username) {
+        alert("请输入管理员账号！");
+        unameEl?.focus();
+        return;
+    }
+    if (/\s/.test(username)) {
+        alert("管理员账号不能包含空格！");
+        unameEl?.focus();
+        return;
+    }
+    if (!password) {
+        alert("请设置该管理员账号的登录密码！");
+        pwdEl?.focus();
+        return;
+    }
+    if (findAdminAccountEntry(username)) {
+        alert(`账号「${username}」已存在，请使用其他账号名或直接在下方列表修改密码！`);
+        unameEl?.focus();
+        return;
+    }
+
+    state.adminAccounts[username] = { password, displayName };
+    saveAdminAccounts(false);
+    if (unameEl) unameEl.value = "";
+    if (dispEl) dispEl.value = "";
+    if (pwdEl) pwdEl.value = "";
+    renderAdminAccountsTable();
+    showToast(`✅ 已新增教务处管理员账号：${username}`);
+};
+
+window.updateAdminAccountDisplayName = function(username, newDisplayName) {
+    if (!state.adminAccounts || !state.adminAccounts[username]) return;
+    state.adminAccounts[username].displayName = (newDisplayName || "").trim() || username;
+    saveAdminAccounts(false);
+    showToast(`✅ 已更新账号 ${username} 的姓名/备注`);
+};
+
+window.updateAdminAccountPassword = function(username, newPassword) {
+    if (!state.adminAccounts || !state.adminAccounts[username]) return;
+    const cleanPwd = (newPassword || "").trim();
+    if (!cleanPwd) {
+        alert("密码不能为空！");
+        renderAdminAccountsTable();
+        return;
+    }
+    state.adminAccounts[username].password = cleanPwd;
+    saveAdminAccounts(false);
+    showToast(`✅ 已更新管理员 ${username} 的登录密码`);
+};
+
+window.deleteAdminAccount = function(username) {
+    ensureDefaultAdminAccounts(false);
+    const keys = Object.keys(state.adminAccounts || {});
+    if (keys.length <= 1) {
+        alert("⚠️ 系统至少需要保留 1 个教务处管理员账号，无法删除！");
+        return;
+    }
+    if (!confirm(`确定要删除教务处管理员账号「${username}」吗？删除后该账号将无法登录后台。`)) {
+        return;
+    }
+    delete state.adminAccounts[username];
+    saveAdminAccounts(false);
+    renderAdminAccountsTable();
+    showToast(`🗑️ 已删除管理员账号：${username}`);
+};
+
 function loadSavedAuthSession() {
     try {
         const raw = sessionStorage.getItem(STORAGE_KEY_CURRENT_SESSION) || localStorage.getItem(STORAGE_KEY_CURRENT_SESSION);
@@ -17479,7 +17733,12 @@ function loadSavedAuthSession() {
             const parsed = JSON.parse(raw);
             if (parsed && parsed.loggedIn) {
                 if (parsed.role === "admin") {
-                    window.currentUserSession = { loggedIn: true, role: "admin", teacherName: "" };
+                    window.currentUserSession = {
+                        loggedIn: true,
+                        role: "admin",
+                        teacherName: "",
+                        adminUsername: parsed.adminUsername || "keethuang"
+                    };
                     return true;
                 } else if (parsed.role === "principal") {
                     window.currentUserSession = { loggedIn: true, role: "principal", teacherName: "" };
@@ -17656,7 +17915,7 @@ window.switchAuthLoginRole = function(role) {
     if (role === "admin") {
         tabA?.classList.add("active");
         if (formA) formA.style.display = "block";
-        setTimeout(() => document.getElementById("authAdminPasswordInput")?.focus(), 80);
+        setTimeout(() => document.getElementById("authAdminUsernameInput")?.focus(), 80);
     } else if (role === "principal") {
         tabP?.classList.add("active");
         if (formP) formP.style.display = "block";
@@ -17710,8 +17969,16 @@ window.submitTeacherLogin = function() {
 };
 
 window.submitAdminLogin = function() {
+    const userEl = document.getElementById("authAdminUsernameInput");
     const pwdEl = document.getElementById("authAdminPasswordInput");
+    const inputUser = (userEl?.value || "").trim();
     const inputPwd = (pwdEl?.value || "").trim();
+
+    if (!inputUser) {
+        alert("请输入教务处管理员账号！\nPlease enter the Academic Affairs Admin username!");
+        userEl?.focus();
+        return;
+    }
 
     if (!inputPwd) {
         alert("请输入教务处管理员密码！\nPlease enter the Academic Affairs Admin password!");
@@ -17719,8 +17986,9 @@ window.submitAdminLogin = function() {
         return;
     }
 
-    if (inputPwd !== JIAOWUCHU_PAGE_PASSWORD) {
-        alert("❌ 教务处管理员密码错误！\nIncorrect Academic Affairs Admin password!");
+    const matched = findAdminAccountEntry(inputUser);
+    if (!matched || matched.account.password !== inputPwd) {
+        alert("❌ 教务处管理员账号或密码错误！\nIncorrect Academic Affairs Admin username or password!");
         if (pwdEl) pwdEl.value = "";
         pwdEl?.focus();
         return;
@@ -17729,16 +17997,18 @@ window.submitAdminLogin = function() {
     window.currentUserSession = {
         loggedIn: true,
         role: "admin",
-        teacherName: ""
+        teacherName: "",
+        adminUsername: matched.username
     };
     saveCurrentAuthSession();
+    if (userEl) userEl.value = "";
     if (pwdEl) pwdEl.value = "";
 
     const overlay = document.getElementById("authLoginOverlay");
     if (overlay) overlay.style.display = "none";
 
     applyRoleUI(true);
-    showToast("🛡️ 已登录教务处管理员后台（全部管理页面已自动解锁）");
+    showToast(`🛡️ 欢迎 ${matched.username} 登录教务处管理员后台（全部管理页面已自动解锁）`);
 };
 
 window.submitPrincipalLogin = function() {
@@ -17848,7 +18118,7 @@ function applyRoleUI(switchDefaultTab) {
         document.title = "校长查阅系统 | Principal Leave Records Portal";
     } else if (isAdmin) {
         if (iconEl) iconEl.textContent = "🛡️";
-        if (labelEl) labelEl.textContent = "教务处管理员";
+        if (labelEl) labelEl.textContent = `教务处管理员 (${window.currentUserSession.adminUsername || "keethuang"})`;
         if (btnPwd) btnPwd.style.display = "none";
         if (btnLogout) btnLogout.textContent = "🚪 切换/退出";
         if (navPortalBtn) {

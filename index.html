@@ -2282,6 +2282,280 @@ body {
     }
 }
 
+/* ==========================================================================
+   CROSS-DEVICE RESPONSIVE POLISH (手机 / 平板 / 电脑 全端自动适配与整齐排版)
+   ========================================================================== */
+@media screen {
+    html, body {
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    .main-container,
+    .tab-panel,
+    .panel-card,
+    .control-card,
+    .dispatch-workspace > *,
+    .settings-grid > * {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .panel-card {
+        border-radius: 12px;
+    }
+
+    .table-responsive {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        border-radius: 8px;
+    }
+
+    /* Constrain wide A4/print preview containers on screen so they scroll inside rather than widening the page */
+    #principalFormPreviewArea,
+    #principalAllReportPreviewArea,
+    .report-preview-wrap {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .control-card {
+        gap: 14px 18px;
+    }
+
+    .control-group {
+        min-width: 0;
+    }
+
+    .control-group > div {
+        max-width: 100%;
+        flex-wrap: wrap;
+    }
+}
+
+@media screen and (max-width: 1024px) {
+    .top-header > div:first-child {
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 10px !important;
+    }
+
+    .top-header > div:first-child > div:last-child {
+        justify-content: flex-start;
+    }
+
+    /* Turn two-row desktop nav into a single clean scrollable pill strip on tablet & phone */
+    .nav-tabs > .admin-only-nav[style*="flex-basis"] {
+        display: none !important;
+    }
+
+    .nav-tabs {
+        flex-wrap: nowrap !important;
+        scroll-snap-type: x proximity;
+        padding-bottom: 6px;
+    }
+
+    .nav-tab {
+        scroll-snap-align: start;
+    }
+
+    .dispatch-workspace,
+    .settings-grid {
+        grid-template-columns: 1fr !important;
+        gap: 14px !important;
+    }
+
+    .control-card {
+        gap: 12px 14px;
+    }
+
+    .control-group {
+        flex: 1 1 220px;
+    }
+
+    .tp-nav-bar {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media screen and (max-width: 768px) {
+    .top-header {
+        padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .school-crest-img {
+        width: 38px;
+        height: 38px;
+    }
+
+    .brand {
+        gap: 10px;
+    }
+
+    .brand h1 {
+        font-size: 15.5px;
+        line-height: 1.25;
+    }
+
+    .brand p {
+        font-size: 11px;
+        line-height: 1.3;
+    }
+
+    .user-session-bar {
+        font-size: 12px;
+        padding: 4px 8px;
+    }
+
+    .top-header .btn-sm {
+        padding: 5px 9px !important;
+        font-size: 12px !important;
+        min-height: 34px;
+    }
+
+    .main-container {
+        margin: 10px auto;
+        padding: 0 10px 72px 10px;
+    }
+
+    .panel-header {
+        padding: 12px 14px;
+    }
+
+    .panel-body {
+        padding: 12px 14px;
+    }
+
+    .control-group > div > select,
+    .control-group > div > input {
+        width: 100% !important;
+        flex: 1 1 100% !important;
+    }
+
+    .data-table th,
+    .data-table td {
+        padding: 8px 10px;
+        font-size: 13px;
+    }
+
+    .tp-hero-card {
+        padding: 14px;
+        gap: 12px;
+    }
+
+    .tp-hero-info h2 {
+        font-size: 17.5px;
+    }
+
+    .tp-hero-stats {
+        gap: 8px;
+    }
+
+    .tp-stat-box {
+        min-width: 0;
+        padding: 8px 6px;
+    }
+
+    .tp-stat-box .tp-stat-num {
+        font-size: 16px;
+    }
+
+    .tp-nav-bar {
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+
+    .tp-nav-btn {
+        padding: 10px 8px;
+        font-size: 12.5px;
+        min-height: 44px;
+    }
+
+    .tp-period-card {
+        min-height: 50px;
+        padding: 10px 12px;
+    }
+
+    .auth-login-overlay {
+        padding: 12px;
+        align-items: center;
+    }
+
+    .auth-topleft-bar {
+        margin: 0 auto 10px auto;
+        padding: 7px 12px;
+        justify-content: center;
+    }
+
+    .auth-login-card {
+        border-radius: 14px;
+    }
+
+    .auth-login-header {
+        padding: 16px;
+        gap: 10px;
+    }
+
+    .auth-login-header .school-crest-img {
+        width: 46px;
+        height: 46px;
+    }
+
+    .auth-login-header h2 {
+        font-size: 17px;
+    }
+
+    .auth-role-tab {
+        padding: 9px 4px;
+        font-size: 12.5px;
+    }
+
+    .auth-login-body {
+        padding: 16px;
+    }
+
+    .modal-overlay {
+        padding: 8px;
+    }
+
+    .modal-content {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: 92vh !important;
+        margin: 0;
+        border-radius: 12px;
+    }
+
+    .modal-header,
+    .modal-footer {
+        padding: 12px 14px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .modal-body {
+        padding: 14px !important;
+    }
+}
+
+@media screen and (max-width: 420px) {
+    .tp-nav-bar {
+        grid-template-columns: 1fr;
+    }
+
+    .tp-hero-stats {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .auth-role-tab {
+        font-size: 11.5px;
+    }
+}
+
 
 
 

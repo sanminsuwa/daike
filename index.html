@@ -3777,7 +3777,7 @@ body {
                             <div id="uploadStatusSchedule"></div>
                         </div>
                         <p class="text-secondary" style="font-size:13px; line-height:1.6;">
-                            直接上传学校导出的整份<strong>《安顺三民独立中学 课程表》</strong>（<code>.pdf</code> 多页整本档 / <code>.xlsx</code> / <code>.csv</code>），系统将逐页自动抓取每位老师<code>姓名(X节+Y节)</code>、周一至周五第晨读～12节的全部进班科目、班级及共备/会议时段，并自动同步至云端。
+                            直接上传学校导出的整份<strong>《安顺三民独立中学 课程表》</strong>（<code>.pdf</code> 多页整本档 / <code>.xlsx</code> / <code>.csv</code>），<strong>或仅上传部分调表老师的新课表</strong>。系统将自动抓取每位老师<code>姓名(X节+Y节)</code>及周一至周五第晨读～12节的全部进班科目、班级与共备/会议时段，<strong>自动覆盖对应老师的旧课表并完整保留其他老师原课表</strong>，且自动同步至云端。
                         </p>
                         <div class="upload-box" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                             <label for="pdfScheduleFileInput" class="btn btn-primary" style="cursor:pointer;">
@@ -12329,6 +12329,59 @@ function parseLimitsRows(rows) {
     return count;
 }
 
+function mergeUploadedTeachersData(parsedTeachers, sourceLabel) {
+    const existingData = (TEACHERS_DATA && typeof TEACHERS_DATA === "object") ? TEACHERS_DATA : {};
+    const merged = { ...existingData };
+    const updatedNames = [];
+    const addedNames = [];
+
+    Object.keys(parsedTeachers || {}).forEach(name => {
+        if (existingData[name]) {
+            updatedNames.push(name);
+        } else {
+            addedNames.push(name);
+        }
+        merged[name] = parsedTeachers[name];
+    });
+
+    const parsedCount = Object.keys(parsedTeachers || {}).length;
+    const preservedCount = Object.keys(existingData).filter(n => !parsedTeachers[n]).length;
+
+    TEACHERS_DATA = merged;
+    saveTeachersData();
+
+    populateTeacherSelects();
+    if (typeof populateAuthAndPortalTeacherSelects === "function") populateAuthAndPortalTeacherSelects();
+    resetDraftForCurrentTeacher();
+    renderAll();
+    renderHomeroomTab();
+    renderDataManageTab();
+    if (typeof initAdjustmentTab === "function") initAdjustmentTab();
+    renderMonthlyReport();
+    if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll();
+
+    const statusEl = document.getElementById("uploadStatusSchedule");
+    const sampleNames = updatedNames.slice(0, 6).join("、") + (updatedNames.length > 6 ? " 等" : "");
+    let badgeText = "";
+    let toastText = "";
+
+    if (preservedCount > 0 && updatedNames.length > 0) {
+        badgeText = `✅ 已覆盖更新 ${updatedNames.length} 位老师${addedNames.length ? `、新增 ${addedNames.length} 位` : ""}，保留其余 ${preservedCount} 位原课表`;
+        toastText = `🎉 ${sourceLabel}更新成功！已自动覆盖 ${updatedNames.length} 位老师的新课表（${sampleNames}）${addedNames.length ? `，新增 ${addedNames.length} 位` : ""}，其余 ${preservedCount} 位老师原课表已完整保留！`;
+    } else if (preservedCount > 0 && addedNames.length > 0) {
+        badgeText = `✅ 已新增 ${addedNames.length} 位老师课表，保留原有 ${preservedCount} 位课表`;
+        toastText = `🎉 ${sourceLabel}导入成功！已新增 ${addedNames.length} 位老师课表，原有 ${preservedCount} 位老师课表已完整保留！`;
+    } else {
+        badgeText = `✅ 已成功导入 ${parsedCount} 位教师完整课表`;
+        toastText = `🎉 ${sourceLabel}导入成功！共解析并更新 ${parsedCount} 位老师的课表与任教科目！`;
+    }
+
+    if (statusEl) statusEl.innerHTML = `<span class="badge badge-success">${badgeText}</span>`;
+    showToast(toastText);
+
+    return { parsedCount, updatedNames, addedNames, preservedCount };
+}
+
 function handleScheduleFileUpload(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -12366,18 +12419,7 @@ function handleScheduleFileUpload(e) {
                 return;
             }
 
-            TEACHERS_DATA = parsedTeachers;
-            saveTeachersData();
-
-            populateTeacherSelects();
-            if (typeof populateAuthAndPortalTeacherSelects === "function") populateAuthAndPortalTeacherSelects();
-            resetDraftForCurrentTeacher();
-            renderAll();
-            renderHomeroomTab();
-            renderDataManageTab();
-            if (typeof initAdjustmentTab === "function") initAdjustmentTab();
-            renderMonthlyReport();
-            showToast(`🎉 课表更新成功！共解析并导入 ${teacherCount} 位老师的新课表！`);
+            mergeUploadedTeachersData(parsedTeachers, "课表");
         } catch (err) {
             console.error(err);
             alert("上传课表解析出错：" + err.message);
@@ -13004,26 +13046,7 @@ async function handlePdfScheduleUpload(e) {
             return;
         }
 
-        // Preserve any teachers from 科任任教节数表 who may have 0 periods and no schedule page
-        Object.keys(TEACHERS_DATA || {}).forEach(existingName => {
-            if (!parsedTeachers[existingName] && state.teacherLimits && state.teacherLimits[existingName] !== undefined) {
-                parsedTeachers[existingName] = TEACHERS_DATA[existingName];
-            }
-        });
-
-        TEACHERS_DATA = parsedTeachers;
-        saveTeachersData();
-        populateTeacherSelects();
-        if (typeof populateAuthAndPortalTeacherSelects === "function") populateAuthAndPortalTeacherSelects();
-        resetDraftForCurrentTeacher();
-        renderAll();
-        renderHomeroomTab();
-        renderDataManageTab();
-        if (typeof initAdjustmentTab === "function") initAdjustmentTab();
-        renderMonthlyReport();
-
-        if (statusEl) statusEl.innerHTML = `<span class="badge badge-success">✅ 已成功导入 ${teacherCount} 位教师完整课表</span>`;
-        showToast(`🎉 PDF 课表导入成功！共解析并更新 ${teacherCount} 位老师的课表与任教科目！`);
+        mergeUploadedTeachersData(parsedTeachers, "PDF 课表");
     } catch (err) {
         console.error(err);
         if (statusEl) statusEl.innerHTML = `<span class="badge badge-danger">❌ 解析失败</span>`;

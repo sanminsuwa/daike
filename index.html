@@ -19297,6 +19297,17 @@ window.handleClassScheduleUpload = async function(e) {
                     cellBuckets[bk].push(it);
                 });
 
+                // Extract exact time strings from the left column for each period row (e.g. 8:00～8:20)
+                const periodTimes = {};
+                periodAnchors.forEach((anc, idx) => {
+                    const band = rowBands[idx];
+                    const tItems = leftItems.filter(it => it.y <= band.topY && it.y >= band.bottomY && /[:：]\d{2}/.test(it.str));
+                    if (tItems.length > 0) {
+                        const rawTime = tItems.sort((a, b) => a.x - b.x).map(i => i.str.trim()).join("").replace(/\s+/g, "");
+                        if (rawTime) periodTimes[anc.key] = rawTime;
+                    }
+                });
+
                 const schedule = { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} };
                 Object.keys(cellBuckets).forEach(bk => {
                     const [dStr, pKey] = bk.split("__");
@@ -19330,6 +19341,7 @@ window.handleClassScheduleUpload = async function(e) {
                     parsedClasses[className] = {
                         className,
                         schedule,
+                        periodTimes,
                         weeklyPeriods: countClassSchedulePeriods(schedule)
                     };
                 }
@@ -19576,26 +19588,59 @@ window.renderTeacherPortalClassTimetable = function(selectedClass) {
         : "";
 
     const tablesHtml = matchedSchedules.map(({ key: clsKey, data: clsData }, sIdx) => {
-        const rowsHtml = PERIOD_DEFS.map(p => {
-            const isRecess = (p.key === "初中下课" || p.key === "高中下课");
+        const pTimes = clsData.periodTimes || {};
+        const isJuniorClass = /^J/i.test(String(clsKey || "").trim());
+        const isSeniorClass = /^S/i.test(String(clsKey || "").trim());
+
+        const templateRows = [
+            { type: "period", key: "晨读", label: "晨读", time: pTimes["晨读"] || "8:00～8:20" },
+            { type: "period", key: "1", label: "1", time: pTimes["1"] || "8:20～8:55" },
+            { type: "period", key: "2", label: "2", time: pTimes["2"] || "8:55～9:30" },
+            { type: "period", key: "3", label: "3", time: pTimes["3"] || "9:30～10:05" },
+            { type: "break", label: "全校下课", time: pTimes["全校下课"] || "10:05～10:45" },
+            { type: "period", key: "4", label: "4", time: pTimes["4"] || "10:45～11:20" },
+            { type: "period", key: "5", label: "5", time: pTimes["5"] || "11:20～11:55" },
+            { type: "break", label: "休息5分钟", time: pTimes["休息5分钟"] || "11:55～12:00" },
+            { type: "period", key: "6", label: "6", time: pTimes["6"] || "12:00～12:35" },
+            { type: "period", key: "7", label: "7", time: pTimes["7"] || "12:35～1:10" },
+            { type: "period", key: "初中下课", label: "初中下课", time: pTimes["初中下课"] || "1:10～1:45", isHalfBreak: true, breakForJunior: true },
+            { type: "period", key: "高中下课", label: "高中下课", time: pTimes["高中下课"] || "1:45～2:20", isHalfBreak: true, breakForSenior: true },
+            { type: "period", key: "9", label: "9", time: pTimes["9"] || "2:20～2:55" },
+            { type: "period", key: "10", label: "10", time: pTimes["10"] || "2:55～3:30" },
+            { type: "period", key: "11", label: "11", time: pTimes["11"] || "3:30～4:05" },
+            { type: "break", label: "休息10分钟", time: pTimes["休息10分钟"] || "4:05～4:15" },
+            { type: "period", key: "12", label: "12", time: pTimes["12"] || "4:15～4:50" }
+        ];
+
+        const tdBase = "border:1px solid #334155; padding:7px 6px; text-align:center; vertical-align:middle;";
+        const rowsHtml = templateRows.map(row => {
+            if (row.type === "break") {
+                return `
+                    <tr style="background:#f1f5f9;">
+                        <td style="${tdBase} font-weight:700; font-size:12px; color:#334155; white-space:nowrap;">${esc(row.time)}</td>
+                        <td colspan="5" style="${tdBase} font-weight:700; font-size:13px; color:#475569; letter-spacing:4px;">${esc(row.label)}</td>
+                    </tr>
+                `;
+            }
+
             const cellsHtml = [1, 2, 3, 4, 5].map(d => {
-                if (isRecess) {
-                    return `<td style="text-align:center; color:#94a3b8; font-size:12px; background:#f8fafc;">下课 / Recess</td>`;
+                const cell = clsData.schedule?.[d]?.[row.key];
+                if (cell && (cell.subject || cell.rawText)) {
+                    const subj = esc(cell.subject || cell.rawText);
+                    const tchr = cell.teacherName ? `<div style="font-size:11.5px; color:#0f766e; margin-top:2px;">(${esc(cell.teacherName)})</div>` : "";
+                    return `<td style="${tdBase}"><div style="font-weight:700; color:#0f172a; font-size:13px;">${subj}</div>${tchr}</td>`;
                 }
-                const cell = clsData.schedule?.[d]?.[p.key];
-                if (!cell || (!cell.subject && !cell.rawText)) {
-                    return `<td style="text-align:center; color:#cbd5e1;">—</td>`;
+                if (row.isHalfBreak && ((row.breakForJunior && isJuniorClass) || (row.breakForSenior && isSeniorClass))) {
+                    return `<td style="${tdBase} background:#f8fafc; color:#64748b; font-size:12px; font-weight:600;">${esc(row.label)}</td>`;
                 }
-                const subj = esc(cell.subject || cell.rawText);
-                const tchr = cell.teacherName ? `<div style="font-size:11.5px; color:#0f766e; margin-top:2px;">${esc(cell.teacherName)}</div>` : "";
-                return `<td style="text-align:center; vertical-align:middle;"><div style="font-weight:700; color:#1e293b;">${subj}</div>${tchr}</td>`;
+                return `<td style="${tdBase} color:#cbd5e1;">&nbsp;</td>`;
             }).join("");
 
             return `
                 <tr>
-                    <td style="font-weight:700; white-space:nowrap; background:#f8fafc;">
-                        ${esc(getBilingualPeriodLabel(p.key, p.label))}
-                        <div style="font-size:11px; color:#64748b; font-weight:400;">${esc(p.time || "")}</div>
+                    <td style="${tdBase} background:#f8fafc; white-space:nowrap; font-weight:700; color:#0f172a;">
+                        <div style="font-size:13px;">${esc(row.label)}</div>
+                        <div style="font-size:11px; color:#475569; font-weight:500;">${esc(row.time)}</div>
                     </td>
                     ${cellsHtml}
                 </tr>
@@ -19605,23 +19650,23 @@ window.renderTeacherPortalClassTimetable = function(selectedClass) {
         return `
             <div style="${sIdx > 0 ? "margin-top:24px; padding-top:18px; border-top:2px dashed #cbd5e1;" : ""}">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-                    <div style="font-size:15px; font-weight:800; color:#0f766e;">
-                        🏫 ${isSplitStream ? `课表 ${sIdx + 1} / Timetable ${sIdx + 1}：` : "班级 / Class："}${esc(clsKey)}
+                    <div style="font-size:15.5px; font-weight:800; color:#0f172a;">
+                        安顺三民独立中学 课程表 &nbsp;—&nbsp; <span style="color:#0f766e;">${esc(clsKey)}</span>
                         ${isSplitStream && normalizeClassKeyForMatch(clsKey) !== normalizeClassKeyForMatch(activeClass) ? ` <span style="font-size:12.5px; color:#64748b; font-weight:600;">(归属 ${esc(activeClass)})</span>` : ""}
-                        &nbsp;|&nbsp; 班主任 / Form Teacher：${esc(teacherName)}
+                        &nbsp;|&nbsp; <span style="font-size:13.5px; color:#334155;">班主任 / Form Teacher：${esc(teacherName)}</span>
                     </div>
-                    <span class="badge badge-success" style="font-size:12px;">已核对关联 · 共 ${countClassSchedulePeriods(clsData.schedule)} 节</span>
+                    <span class="badge badge-success" style="font-size:12px;">共 ${countClassSchedulePeriods(clsData.schedule)} 节</span>
                 </div>
                 <div class="table-responsive">
-                    <table class="data-table" style="width:100%; border:1px solid #cbd5e1;">
+                    <table style="width:100%; border-collapse:collapse; border:2px solid #0f172a; background:#ffffff; font-size:13px;">
                         <thead>
-                            <tr>
-                                <th style="min-width:130px;">节次 / Period</th>
-                                <th style="text-align:center;">星期一 / Mon</th>
-                                <th style="text-align:center;">星期二 / Tue</th>
-                                <th style="text-align:center;">星期三 / Wed</th>
-                                <th style="text-align:center;">星期四 / Thu</th>
-                                <th style="text-align:center;">星期五 / Fri</th>
+                            <tr style="background:#f8fafc;">
+                                <th style="${tdBase} width:115px; font-weight:700; color:#0f172a;">时间 / 星期</th>
+                                <th style="${tdBase} font-weight:700; color:#0f172a;">星期一</th>
+                                <th style="${tdBase} font-weight:700; color:#0f172a;">星期二</th>
+                                <th style="${tdBase} font-weight:700; color:#0f172a;">星期三</th>
+                                <th style="${tdBase} font-weight:700; color:#0f172a;">星期四</th>
+                                <th style="${tdBase} font-weight:700; color:#0f172a;">星期五</th>
                             </tr>
                         </thead>
                         <tbody>${rowsHtml}</tbody>

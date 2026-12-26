@@ -3904,7 +3904,7 @@ body {
                             </div>
                             <div class="control-group" style="min-width:170px;">
                                 <label for="newAdminPasswordInput">🔑 登录密码 *</label>
-                                <input type="text" id="newAdminPasswordInput" class="form-input form-input-sm" placeholder="设置登录密码">
+                                <input type="password" id="newAdminPasswordInput" class="form-input form-input-sm" placeholder="设置登录密码">
                             </div>
                             <div class="control-group">
                                 <button type="button" class="btn btn-primary btn-sm" onclick="addAdminAccount()">➕ 新增教务账号</button>
@@ -12164,12 +12164,14 @@ function renderDataManageTab() {
                             : `<span class="tag tag-warn">已满顶限 (再代课即超节 +RM4/节)</span>`)}
                 </td>
                 <td>
-                    <div style="display:flex; align-items:center; gap:5px;">
-                        <input type="text" class="form-input form-input-sm" style="width:95px; font-family:monospace; font-weight:700;"
-                            value="${pwdVal}" title="直接修改 ${name} 老师的个人登录密码"
+                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">
+                        <input type="password" class="form-input form-input-sm" style="width:95px; font-family:monospace; font-weight:700;"
+                            value="${pwdVal}" title="直接修改 ${name} 老师的个人登录密码（默认隐藏，点击右侧显示需验证密码）"
                             onchange="updateSingleTeacherPassword('${name}', this.value)">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" style="padding:2px 6px; font-size:11px; white-space:nowrap;"
+                            onclick="toggleMaskedPasswordReveal(this, '查看【${name}】老师的个人登录密码')" title="点击验证密码后显示">👁️ 显示</button>
                         ${isCustomPwd
-                            ? `<button type="button" class="btn btn-outline-secondary btn-sm" style="padding:2px 6px; font-size:11px;" onclick="resetSingleTeacherPassword('${name}')" title="重置密码（需验证密码）">重置</button>`
+                            ? `<button type="button" class="btn btn-outline-secondary btn-sm" style="padding:2px 6px; font-size:11px; white-space:nowrap;" onclick="resetSingleTeacherPassword('${name}')" title="重置密码（需验证密码）">重置</button>`
                             : ""}
                     </div>
                 </td>
@@ -12192,6 +12194,26 @@ function renderDataManageTab() {
         `;
     }).join("");
 }
+
+window.toggleMaskedPasswordReveal = function(btnEl, actionDesc) {
+    if (!btnEl) return;
+    const inputEl = btnEl.parentElement ? btnEl.parentElement.querySelector('input[type="password"], input[type="text"]') : null;
+    if (!inputEl) return;
+
+    if (inputEl.type === "text") {
+        inputEl.type = "password";
+        btnEl.textContent = "👁️ 显示";
+        btnEl.title = "点击验证密码后显示";
+        return;
+    }
+
+    if (!verifyPasswordResetAuth(actionDesc || "确定要显示此密码吗？")) {
+        return;
+    }
+    inputEl.type = "text";
+    btnEl.textContent = "🙈 隐藏";
+    btnEl.title = "点击隐藏密码";
+};
 
 function verifyPasswordResetAuth(actionDesc) {
     const input = prompt(
@@ -18401,8 +18423,14 @@ window.renderAdminAccountsTable = function() {
                         onchange="updateAdminAccountDisplayName('${safeUnameJs}', this.value)">
                 </td>
                 <td>
-                    <input type="text" class="form-input form-input-sm" value="${safePwdAttr}" placeholder="输入新密码"
-                        onchange="updateAdminAccountPassword('${safeUnameJs}', this.value)">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
+                        <input type="password" class="form-input form-input-sm" value="${safePwdAttr}" placeholder="输入新密码"
+                            style="font-family:monospace; font-weight:700; min-width:110px;"
+                            title="管理员登录密码（默认隐藏，点击右侧显示需验证密码）"
+                            onchange="updateAdminAccountPassword('${safeUnameJs}', this.value)">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" style="padding:2px 7px; font-size:11px; white-space:nowrap;"
+                            onclick="toggleMaskedPasswordReveal(this, '查看管理员【${safeUnameJs}】的登录密码')" title="点击验证密码后显示">👁️ 显示</button>
+                    </div>
                 </td>
                 <td>
                     <button type="button" class="btn-icon-danger" ${isOnlyOne ? 'disabled title="至少需保留 1 个管理员账号"' : 'title="删除该管理员账号"'}

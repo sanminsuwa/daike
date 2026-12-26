@@ -2067,7 +2067,7 @@ body {
 /* Sub-navigation inside Teacher Portal */
 .tp-nav-bar {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
     gap: 10px;
     margin-bottom: 18px;
 }
@@ -3789,6 +3789,29 @@ body {
                     </div>
                 </div>
 
+                <!-- Feature 3B: Upload Class Timetables for Form Teachers -->
+                <div class="panel-card" style="grid-column: 1 / -1; border-left: 4px solid #0f766e;">
+                    <div class="panel-header">
+                        <h3>3️⃣-B 上传《各班班级课表》(PDF / Excel · 供班主任登入后查阅所带班级课表)</h3>
+                    </div>
+                    <div class="panel-body" style="display:flex; flex-direction:column; gap:12px;">
+                        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                            <div id="classScheduleStatusBadge"></div>
+                            <div id="uploadStatusClassSchedule"></div>
+                        </div>
+                        <p class="text-secondary" style="font-size:13px; line-height:1.6;">
+                            上传学校导出的<strong>《各班班级课表》</strong>（<code>.pdf</code> 多页整本档 / <code>.xlsx</code> / <code>.csv</code>），既可上传全校完整班级课表，也可仅上传部分调表班级。系统将<strong>自动连接「各班班主任名单」</strong>并在写入前弹出核对明细供您反复确认准确性。<strong>只有对应班级的班主任登入后才能看到自己所带班级的课表，非班主任不可见。</strong>
+                        </p>
+                        <div class="upload-box" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                            <label for="pdfClassScheduleFileInput" class="btn btn-success" style="cursor:pointer;">
+                                🏫 选择并上传《各班班级课表》(.pdf / .xlsx / .csv)
+                            </label>
+                            <input type="file" id="pdfClassScheduleFileInput" accept=".pdf,.csv,.xls,.xlsx,.txt" style="display:none;" onchange="handleClassScheduleUpload(event)">
+                            <button type="button" class="btn btn-outline-danger btn-sm" onclick="clearAllClassSchedules()">🧹 清空已上传班级课表</button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Feature 4: Add or Remove Subject Teachers (新增或删减科任老师) -->
                 <div class="panel-card" style="grid-column: 1 / -1;">
                     <div class="panel-header">
@@ -4058,6 +4081,9 @@ body {
                 <button type="button" class="tp-nav-btn" data-tptarget="tp-panel-schedule" onclick="switchTeacherPortalSubTab('tp-panel-schedule')">
                     📅 我的个人课表 / My Timetable
                 </button>
+                <button type="button" class="tp-nav-btn" id="tpNavBtnClassTimetable" data-tptarget="tp-panel-class-timetable" style="display:none;" onclick="switchTeacherPortalSubTab('tp-panel-class-timetable')">
+                    🏫 本班课表 / Class Timetable
+                </button>
             </div>
 
             <!-- Sub-Panel 1: Submit Leave Application (我要申请请假) -->
@@ -4197,6 +4223,23 @@ body {
                         </div>
                     </div>
                     <div id="tpMyScheduleContainer" class="panel-body" style="padding:16px; overflow-x:auto;"></div>
+                </div>
+            </div>
+
+            <!-- Sub-Panel 5: Form Teacher Class Timetable (仅班主任可见 / Form Teacher Only) -->
+            <div id="tp-panel-class-timetable" class="tp-subpanel">
+                <div class="panel-card">
+                    <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <h3>🏫 我所带班级的周课表 / My Class Weekly Timetable <span style="font-size:12px; color:#0f766e; font-weight:600;">(仅班主任可见 / Form Teacher Only)</span></h3>
+                            <p class="text-muted text-sm" style="margin:2px 0 0 0;">由教务处统一上传并自动关联班主任档案 | Uploaded by Academic Affairs and linked exclusively to your assigned class(es).</p>
+                        </div>
+                        <div id="tpClassTimetableSelectWrap" style="display:none; align-items:center; gap:8px;">
+                            <label for="tpClassTimetableSelect" style="font-size:13px; font-weight:700; color:#334155;">选择班级 / Class：</label>
+                            <select id="tpClassTimetableSelect" class="form-select form-input-sm" style="width:auto; min-width:130px;" onchange="renderTeacherPortalClassTimetable(this.value)"></select>
+                        </div>
+                    </div>
+                    <div id="tpClassTimetableContainer" class="panel-body" style="padding:16px; overflow-x:auto;"></div>
                 </div>
             </div>
         </section>
@@ -4981,6 +5024,7 @@ const STORAGE_KEY_CURRENT_SESSION = "school_sub_current_session_v1";
 const STORAGE_KEY_TEACHER_NO_SUB = "school_sub_teacher_nosub_v1";
 const STORAGE_KEY_TEACHER_EMPLOYMENT = "school_sub_teacher_employment_v1";
 const STORAGE_KEY_ADMIN_ACCOUNTS = "school_sub_admin_accounts_v1";
+const STORAGE_KEY_CLASS_SCHEDULES = "school_sub_class_schedules_v1";
 
 const DEFAULT_TEACHER_PASSWORD = "1234";
 const DEFAULT_ADMIN_ACCOUNTS = {
@@ -5090,6 +5134,7 @@ let state = {
     teacherNoSub: {}, // teacherName -> true if part-time / excluded from being assigned as substitute teacher
     teacherEmployment: {}, // teacherName -> { type: 'full_time' | 'part_time', ratePerPeriod: number }
     adminAccounts: {}, // username -> { password: string, displayName: string }
+    classSchedules: {}, // className -> { className, schedule: { 1: {}, ... }, weeklyPeriods: number }
     leaveApplications: [], // [{ id, teacher, date, dayOfWeek, dayName, leaveType, leaveScope, reason, classNote, periods: [{ periodKey, periodLabel, periodTime, subject, className }], status: 'pending' | 'dispatched' | 'rejected', adminNote, createdAt, updatedAt }]
     homeroomMap: {}, // className -> teacherName (e.g. "J1S": "心怡")
     classList: [], // ordered array of school class names (editable/renamable)
@@ -5125,6 +5170,8 @@ function loadState() {
         if (savedEmp) state.teacherEmployment = JSON.parse(savedEmp);
         const savedAdminAccounts = localStorage.getItem(STORAGE_KEY_ADMIN_ACCOUNTS);
         if (savedAdminAccounts) state.adminAccounts = JSON.parse(savedAdminAccounts);
+        const savedClassSchedules = localStorage.getItem(STORAGE_KEY_CLASS_SCHEDULES);
+        if (savedClassSchedules) state.classSchedules = JSON.parse(savedClassSchedules);
         const savedLeaveApps = localStorage.getItem(STORAGE_KEY_LEAVE_APPLICATIONS);
         if (savedLeaveApps) state.leaveApplications = JSON.parse(savedLeaveApps);
         const savedHomeroom = localStorage.getItem(STORAGE_KEY_HOMEROOM);
@@ -5313,6 +5360,13 @@ async function initEnterpriseStorage() {
                 state.adminAccounts = idbAdminAccounts;
                 ensureDefaultAdminAccounts(false);
                 try { localStorage.setItem(STORAGE_KEY_ADMIN_ACCOUNTS, JSON.stringify(state.adminAccounts)); } catch (e) {}
+                restoredFromIdb = true;
+            }
+
+            const idbClassSchedules = await idbGetKey(STORAGE_KEY_CLASS_SCHEDULES);
+            if (idbClassSchedules && Object.keys(idbClassSchedules).length > Object.keys(state.classSchedules || {}).length) {
+                state.classSchedules = idbClassSchedules;
+                try { localStorage.setItem(STORAGE_KEY_CLASS_SCHEDULES, JSON.stringify(state.classSchedules)); } catch (e) {}
                 restoredFromIdb = true;
             }
 
@@ -11994,6 +12048,7 @@ window.updateTeacherBaseWeekly = function(teacherName, valStr) {
 
 function renderDataManageTab() {
     if (typeof renderAdminAccountsTable === "function") renderAdminAccountsTable();
+    if (typeof renderClassScheduleStatusBadge === "function") renderClassScheduleStatusBadge();
     if (sanitizeAllTeacherSubjects(TEACHERS_DATA)) {
         try { localStorage.setItem(STORAGE_KEY_CUSTOM_SCHEDULE, JSON.stringify(TEACHERS_DATA)); } catch (e) {}
         if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_CUSTOM_SCHEDULE, TEACHERS_DATA);
@@ -12419,7 +12474,19 @@ function handleScheduleFileUpload(e) {
                 return;
             }
 
-            mergeUploadedTeachersData(parsedTeachers, "课表");
+            const modalData = buildScheduleVerifyModalData(parsedTeachers, "Excel/CSV", []);
+            const statusEl = document.getElementById("uploadStatusSchedule");
+            showImportVerifyModal({
+                ...modalData,
+                confirmText: `✅ 确认写入 ${teacherCount} 位老师课表`,
+                onCancel: () => {
+                    if (statusEl) statusEl.innerHTML = `<span class="badge badge-secondary">ℹ️ 已取消导入</span>`;
+                    showToast("ℹ️ 已取消导入课表，原课表未改动");
+                },
+                onConfirm: () => {
+                    mergeUploadedTeachersData(parsedTeachers, "Excel/CSV 课表");
+                }
+            });
         } catch (err) {
             console.error(err);
             alert("上传课表解析出错：" + err.message);
@@ -12531,15 +12598,207 @@ function groupPdfItemsIntoRows(items, yTol = 6) {
     return rows;
 }
 
+function showImportVerifyModal({ title, subtitle, stats, warnings, headers, rows, confirmText, onConfirm, onCancel }) {
+    let overlay = document.getElementById("importVerifyModal");
+    if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "importVerifyModal";
+        overlay.className = "modal-overlay";
+        overlay.style.zIndex = "1100";
+        overlay.style.display = "none";
+        overlay.innerHTML = `
+            <div class="modal-content" style="max-width:960px; max-height:90vh;">
+                <div class="modal-header" style="background:linear-gradient(135deg, #1e3a8a, #2563eb);">
+                    <h3 id="importVerifyTitle" style="margin:0; font-size:17px; color:#fff;">🔍 导入资料准确性核对</h3>
+                    <button type="button" id="importVerifyCloseBtn" style="background:none; border:none; color:#fff; font-size:22px; cursor:pointer; line-height:1;">&times;</button>
+                </div>
+                <div class="modal-body" style="padding:16px 18px; overflow-y:auto;">
+                    <p id="importVerifySubtitle" style="margin:0 0 12px 0; font-size:13.5px; color:#334155; line-height:1.5;"></p>
+                    <div id="importVerifyStats" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>
+                    <div id="importVerifyWarnings" style="display:none; background:#fffbeb; border:1.5px solid #f59e0b; border-left:5px solid #d97706; border-radius:8px; padding:10px 14px; margin-bottom:14px; font-size:12.5px; color:#92400e; line-height:1.6; max-height:160px; overflow-y:auto;"></div>
+                    <div class="table-responsive" style="max-height:360px; overflow-y:auto; border:1px solid #e2e8f0;">
+                        <table class="data-table" style="width:100%;">
+                            <thead id="importVerifyThead" style="position:sticky; top:0; z-index:1;"></thead>
+                            <tbody id="importVerifyTbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer" style="padding:12px 18px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:10px; background:#f8fafc;">
+                    <button type="button" id="importVerifyCancelBtn" class="btn btn-outline-secondary">❌ 取消，不写入</button>
+                    <button type="button" id="importVerifyConfirmBtn" class="btn btn-success">✅ 确认资料无误，正式写入系统</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+    }
+
+    const esc = (s) => String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    document.getElementById("importVerifyTitle").textContent = title || "🔍 导入资料准确性核对";
+    document.getElementById("importVerifySubtitle").innerHTML = subtitle || "请核对以下抓取结果与异常提示，确认无误后再写入系统。";
+
+    const statsEl = document.getElementById("importVerifyStats");
+    statsEl.innerHTML = (stats || []).map(st =>
+        `<span class="badge ${esc(st.cls || "badge-primary")}" style="font-size:12.5px; padding:5px 10px;">${esc(st.text)}</span>`
+    ).join("");
+
+    const warnEl = document.getElementById("importVerifyWarnings");
+    if (Array.isArray(warnings) && warnings.length > 0) {
+        warnEl.style.display = "block";
+        warnEl.innerHTML = `<strong>⚠️ 检测到 ${warnings.length} 项需要人工确认的异常/提醒：</strong><ul style="margin:6px 0 0 18px; padding:0;">` +
+            warnings.map(w => `<li>${esc(w)}</li>`).join("") +
+            `</ul>`;
+    } else {
+        warnEl.style.display = "none";
+        warnEl.innerHTML = "";
+    }
+
+    document.getElementById("importVerifyThead").innerHTML = `<tr>${(headers || []).map(h => `<th>${esc(h)}</th>`).join("")}</tr>`;
+    document.getElementById("importVerifyTbody").innerHTML = (rows || []).map(r => {
+        const trStyle = r._highlight === "warn" ? ' style="background:#fffbeb;"' : (r._highlight === "danger" ? ' style="background:#fef2f2;"' : "");
+        return `<tr${trStyle}>${(r.cells || []).map(c => `<td>${esc(c)}</td>`).join("")}</tr>`;
+    }).join("");
+
+    const confirmBtn = document.getElementById("importVerifyConfirmBtn");
+    const cancelBtn = document.getElementById("importVerifyCancelBtn");
+    const closeBtn = document.getElementById("importVerifyCloseBtn");
+    confirmBtn.textContent = confirmText || "✅ 确认资料无误，正式写入系统";
+
+    const closeModal = (cancelled) => {
+        overlay.style.display = "none";
+        if (cancelled && typeof onCancel === "function") onCancel();
+    };
+
+    confirmBtn.onclick = () => {
+        closeModal(false);
+        if (typeof onConfirm === "function") onConfirm();
+    };
+    cancelBtn.onclick = () => closeModal(true);
+    closeBtn.onclick = () => closeModal(true);
+
+    overlay.style.display = "flex";
+}
+
+function countScheduleExtractedPeriods(scheduleObj) {
+    let teachingNoMorning = 0;
+    let morningCount = 0;
+    let dutyCount = 0;
+    if (!scheduleObj || typeof scheduleObj !== "object") {
+        return { teachingNoMorning, morningCount, dutyCount, totalWithMorning: 0 };
+    }
+    for (let d = 1; d <= 5; d++) {
+        const dayObj = scheduleObj[d] || {};
+        Object.keys(dayObj).forEach(pk => {
+            const cell = dayObj[pk];
+            if (!cell) return;
+            const normPk = String(pk).replace(/\s+/g, "");
+            if (normPk === "初中下课" || normPk === "高中下课") return;
+            const normSubj = String(cell.subject || "").replace(/\s+/g, "");
+            if (cell.isNonClassDuty) {
+                dutyCount++;
+                return;
+            }
+            if (normPk === "晨读" || normSubj === "晨读") {
+                morningCount++;
+                return;
+            }
+            if (normSubj && !/^(全校下课|休息5分钟)$/.test(normSubj)) {
+                teachingNoMorning++;
+            }
+        });
+    }
+    return {
+        teachingNoMorning,
+        morningCount,
+        dutyCount,
+        totalWithMorning: teachingNoMorning + morningCount
+    };
+}
+
+function buildScheduleVerifyModalData(parsedTeachers, sourceLabel, extraWarnings) {
+    const existingData = (TEACHERS_DATA && typeof TEACHERS_DATA === "object") ? TEACHERS_DATA : {};
+    const names = Object.keys(parsedTeachers || {}).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
+    const warnings = Array.isArray(extraWarnings) ? [...extraWarnings] : [];
+    const rows = [];
+    let mismatchCount = 0;
+    let updateCount = 0;
+    let newCount = 0;
+
+    names.forEach((name, idx) => {
+        const t = parsedTeachers[name];
+        const isUpdate = Boolean(existingData[name]);
+        if (isUpdate) updateCount++; else newCount++;
+
+        const counts = countScheduleExtractedPeriods(t.schedule);
+        const headerTotal = parseInt(t.weeklyTotal || 0, 10) || 0;
+        const headerBase = parseInt(t.baseTeachingPeriods || headerTotal, 10) || 0;
+
+        let statusText = "✅ 一致";
+        let highlight = "";
+        const matchesHeader =
+            headerTotal === 0 ||
+            counts.teachingNoMorning === headerBase ||
+            counts.teachingNoMorning === headerTotal ||
+            counts.totalWithMorning === headerBase ||
+            counts.totalWithMorning === headerTotal;
+
+        if (!matchesHeader) {
+            mismatchCount++;
+            highlight = "warn";
+            statusText = `⚠️ 核对节数`;
+            warnings.push(`【${name}】表头写 ${t.periodFormula || headerTotal} 节（合计 ${headerTotal} 节），但课表实抓正课 ${counts.teachingNoMorning} 节 / 含晨读共 ${counts.totalWithMorning} 节${counts.dutyCount ? `（另共备/会议 ${counts.dutyCount} 节）` : ""}`);
+        } else if (counts.teachingNoMorning === 0 && counts.totalWithMorning === 0) {
+            mismatchCount++;
+            highlight = "warn";
+            statusText = `⚠️ 空课表`;
+            warnings.push(`【${name}】未抓取到任何周一至周五课表节次，请确认源文件内容。`);
+        }
+
+        rows.push({
+            _highlight: highlight,
+            cells: [
+                idx + 1,
+                name,
+                isUpdate ? "覆盖旧课表" : "新增老师",
+                t.periodFormula ? `${t.periodFormula} (${headerTotal})` : headerTotal,
+                `${counts.teachingNoMorning}${counts.morningCount ? ` +晨读${counts.morningCount}` : ""}`,
+                (t.subjects || []).length,
+                statusText
+            ]
+        });
+    });
+
+    const preservedCount = Object.keys(existingData).filter(n => !parsedTeachers[n]).length;
+    const stats = [
+        { text: `共解析 ${names.length} 位老师`, cls: "badge-primary" },
+        { text: `覆盖旧课表 ${updateCount} 位`, cls: "badge-success" },
+        ...(newCount > 0 ? [{ text: `新增 ${newCount} 位`, cls: "badge-primary" }] : []),
+        { text: `保留原课表 ${preservedCount} 位`, cls: "badge-secondary" },
+        { text: mismatchCount > 0 ? `需核对 ${mismatchCount} 位` : "节数全部一致", cls: mismatchCount > 0 ? "badge-warning" : "badge-success" }
+    ];
+
+    return {
+        title: `🔍 《全校教师课程表》(${sourceLabel}) 抓取结果核对`,
+        subtitle: `写入后将<strong>自动覆盖上述 ${updateCount} 位老师的旧课表</strong>${newCount ? `并新增 ${newCount} 位老师` : ""}，其余 <strong>${preservedCount} 位老师原课表保持不变</strong>。请先核对下方节数与异常提醒：`,
+        stats,
+        warnings,
+        headers: ["序号", "老师姓名", "写入方式", "表头节数", "实抓节数", "科目数", "核对状态"],
+        rows
+    };
+}
+
 async function handlePdfHomeroomUpload(e) {
     const file = e.target.files[0];
     if (!file) return;
     const statusEl = document.getElementById("uploadStatusHomeroom");
 
     try {
-        let updatedCount = 0;
-        const newHomeroomMap = { ...(state.homeroomMap || {}) };
-        const knownClasses = new Set(getAllSchoolClasses());
+        const parsedEntries = [];
+        const warnings = [];
+        const seenClassesInFile = {};
+        const prevHomeroomMap = state.homeroomMap || {};
+        const isSummaryRowText = (txt) => /^(总计|合计|小计|备注|说明|人数|共\d+班|制表|日期|安顺三民)/.test(String(txt || "").trim());
 
         if (file.name.toLowerCase().endsWith(".pdf")) {
             if (statusEl) statusEl.innerHTML = `<span class="badge badge-warning">⏳ 正在解析《各班班主任名单》PDF...</span>`;
@@ -12591,13 +12850,11 @@ async function handlePdfHomeroomUpload(e) {
 
                     const tName = teacherParts.join("").trim();
                     const cName = classParts.join("").trim();
-                    if (tName && tName !== "班主任" && !/^\d+$/.test(tName)) {
+                    if (tName && tName !== "班主任" && !/^\d+$/.test(tName) && !isSummaryRowText(tName)) {
                         currentTeacher = tName;
                     }
-                    if (cName && cName !== "班级" && currentTeacher) {
-                        newHomeroomMap[cName] = currentTeacher;
-                        knownClasses.add(cName);
-                        updatedCount++;
+                    if (cName && cName !== "班级" && !isSummaryRowText(cName) && currentTeacher) {
+                        parsedEntries.push({ className: cName, teacherName: currentTeacher });
                     }
                 });
             });
@@ -12617,7 +12874,7 @@ async function handlePdfHomeroomUpload(e) {
             }
 
             let curTeacher = "";
-            let idxSeq = -1, idxTeacher = -1, idxClass = -1;
+            let idxTeacher = -1, idxClass = -1;
             rows.forEach(cols => {
                 if (!cols || cols.length < 2) return;
                 const joined = cols.join(" ");
@@ -12637,49 +12894,108 @@ async function handlePdfHomeroomUpload(e) {
                     cName = String(cols[0] || "").trim();
                     tName = String(cols[1] || "").trim();
                 }
-                if (tName) curTeacher = tName;
-                if (cName && curTeacher && cName !== "班级" && cName !== "班级名称") {
-                    newHomeroomMap[cName] = curTeacher;
-                    knownClasses.add(cName);
-                    updatedCount++;
+                if (tName && !isSummaryRowText(tName)) curTeacher = tName;
+                if (cName && curTeacher && cName !== "班级" && cName !== "班级名称" && !isSummaryRowText(cName)) {
+                    parsedEntries.push({ className: cName, teacherName: curTeacher });
                 }
             });
         }
 
-        if (updatedCount > 0) {
-            let createdTeacherCount = 0;
-            Object.values(newHomeroomMap).forEach(hrName => {
-                if (hrName && !TEACHERS_DATA[hrName]) {
-                    TEACHERS_DATA[hrName] = {
-                        name: hrName,
-                        weeklyTotal: 0,
-                        baseTeachingPeriods: 0,
-                        extraHomeroomPeriods: 0,
-                        periodFormula: "0",
-                        schedule: { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} },
-                        subjects: [],
-                        classes: []
-                    };
-                    createdTeacherCount++;
-                }
-            });
-            state.homeroomMap = newHomeroomMap;
-            state.classList = Array.from(knownClasses);
-            if (createdTeacherCount > 0) saveTeachersData();
-            saveHomeroomMap();
-            saveClassList();
-            populateTeacherSelects();
-            if (typeof populateAuthAndPortalTeacherSelects === "function") populateAuthAndPortalTeacherSelects();
-            resetDraftForCurrentTeacher();
-            renderHomeroomTab();
-            renderDataManageTab();
-            renderAll();
-            if (statusEl) statusEl.innerHTML = `<span class="badge badge-success">✅ 已成功导入 ${updatedCount} 个班级班主任名单</span>`;
-            showToast(`🎉 已成功从《各班班主任名单》抓取并设定 ${updatedCount} 个班级的班主任！`);
-        } else {
+        if (parsedEntries.length === 0) {
             if (statusEl) statusEl.innerHTML = `<span class="badge badge-danger">⚠️ 未识别到班主任与班级资料</span>`;
             alert("未在文件中识别到《各班班主任名单》格式的数据，请确认文件包含「班主任」和「班级」栏位。");
+            return;
         }
+
+        const newHomeroomMap = { ...prevHomeroomMap };
+        const knownClasses = new Set(getAllSchoolClasses());
+        const verifyRows = [];
+        let changedCount = 0;
+        let newClassCount = 0;
+        let dupCount = 0;
+
+        parsedEntries.forEach((entry, idx) => {
+            const { className: cName, teacherName: tName } = entry;
+            let statusNote = "不变";
+            let highlight = "";
+
+            if (seenClassesInFile[cName] && seenClassesInFile[cName] !== tName) {
+                dupCount++;
+                highlight = "danger";
+                statusNote = `⚠️ 重复(原:${seenClassesInFile[cName]})`;
+                warnings.push(`班级【${cName}】在文件中重复出现，班主任由「${seenClassesInFile[cName]}」变为「${tName}」，将以最后一次为准。`);
+            } else if (!prevHomeroomMap[cName]) {
+                newClassCount++;
+                statusNote = "🆕 新增";
+            } else if (prevHomeroomMap[cName] !== tName) {
+                changedCount++;
+                highlight = "warn";
+                statusNote = `变更(${prevHomeroomMap[cName]} → ${tName})`;
+            }
+
+            if (!TEACHERS_DATA[tName]) {
+                warnings.push(`班主任「${tName}」（${cName}）尚不在现有课表名单中，确认写入后将自动新建教师档案。`);
+            }
+
+            seenClassesInFile[cName] = tName;
+            newHomeroomMap[cName] = tName;
+            knownClasses.add(cName);
+            verifyRows.push({
+                _highlight: highlight,
+                cells: [idx + 1, cName, tName, statusNote]
+            });
+        });
+
+        const updatedCount = Object.keys(seenClassesInFile).length;
+        showImportVerifyModal({
+            title: "🔍 《各班班主任名单》抓取结果核对",
+            subtitle: `共从文件识别 <strong>${updatedCount}</strong> 个班级与班主任对应关系，请核对无误后再写入系统：`,
+            stats: [
+                { text: `识别班级 ${updatedCount} 个`, cls: "badge-primary" },
+                ...(newClassCount > 0 ? [{ text: `新增 ${newClassCount} 个`, cls: "badge-success" }] : []),
+                ...(changedCount > 0 ? [{ text: `变更 ${changedCount} 个`, cls: "badge-warning" }] : []),
+                ...(dupCount > 0 ? [{ text: `重复冲突 ${dupCount} 处`, cls: "badge-danger" }] : [])
+            ],
+            warnings,
+            headers: ["序号", "班级", "班主任 (Form Teacher)", "核对状态"],
+            rows: verifyRows,
+            confirmText: `✅ 确认写入 ${updatedCount} 个班级班主任`,
+            onCancel: () => {
+                if (statusEl) statusEl.innerHTML = `<span class="badge badge-secondary">ℹ️ 已取消导入</span>`;
+                showToast("ℹ️ 已取消导入班主任名单，原资料未改动");
+            },
+            onConfirm: () => {
+                let createdTeacherCount = 0;
+                Object.values(seenClassesInFile).forEach(hrName => {
+                    if (hrName && !TEACHERS_DATA[hrName]) {
+                        TEACHERS_DATA[hrName] = {
+                            name: hrName,
+                            weeklyTotal: 0,
+                            baseTeachingPeriods: 0,
+                            extraHomeroomPeriods: 0,
+                            periodFormula: "0",
+                            schedule: { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} },
+                            subjects: [],
+                            classes: []
+                        };
+                        createdTeacherCount++;
+                    }
+                });
+                state.homeroomMap = newHomeroomMap;
+                state.classList = Array.from(knownClasses);
+                if (createdTeacherCount > 0) saveTeachersData();
+                saveHomeroomMap();
+                saveClassList();
+                populateTeacherSelects();
+                if (typeof populateAuthAndPortalTeacherSelects === "function") populateAuthAndPortalTeacherSelects();
+                resetDraftForCurrentTeacher();
+                renderHomeroomTab();
+                renderDataManageTab();
+                renderAll();
+                if (statusEl) statusEl.innerHTML = `<span class="badge badge-success">✅ 已确认导入 ${updatedCount} 个班级班主任名单</span>`;
+                showToast(`🎉 已核对并设定 ${updatedCount} 个班级的班主任！`);
+            }
+        });
     } catch (err) {
         console.error(err);
         if (statusEl) statusEl.innerHTML = `<span class="badge badge-danger">❌ 解析失败</span>`;
@@ -12695,30 +13011,10 @@ async function handlePdfLimitsUpload(e) {
     const statusEl = document.getElementById("uploadStatusLimits");
 
     try {
-        let updatedCount = 0;
-        let newTeachersCreated = 0;
-
-        const applyTeacherLimitRow = (name, totalTeaching, schoolLimit) => {
-            if (!name || /^(老师姓名|姓名|编号|职务|总任教节数|能任教节数|代课节数)$/.test(name)) return;
-            if (!TEACHERS_DATA[name]) {
-                TEACHERS_DATA[name] = {
-                    name: name,
-                    weeklyTotal: !isNaN(totalTeaching) ? totalTeaching : 0,
-                    baseTeachingPeriods: !isNaN(totalTeaching) ? totalTeaching : 0,
-                    extraHomeroomPeriods: 0,
-                    periodFormula: String(!isNaN(totalTeaching) ? totalTeaching : 0),
-                    schedule: { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} },
-                    subjects: [],
-                    classes: []
-                };
-                newTeachersCreated++;
-            } else if (!isNaN(totalTeaching) && totalTeaching >= 0) {
-                TEACHERS_DATA[name].weeklyTotal = totalTeaching;
-            }
-            if (!isNaN(schoolLimit) && schoolLimit >= 0) {
-                state.teacherLimits[name] = schoolLimit;
-            }
-            updatedCount++;
+        const parsedRows = [];
+        const stageRow = (name, totalTeaching, schoolLimit) => {
+            if (!name || /^(老师姓名|姓名|编号|职务|总任教节数|能任教节数|代课节数|总计|合计)$/.test(name)) return;
+            parsedRows.push({ name, totalTeaching, schoolLimit });
         };
 
         if (file.name.toLowerCase().endsWith(".pdf")) {
@@ -12726,7 +13022,7 @@ async function handlePdfLimitsUpload(e) {
             const buf = await file.arrayBuffer();
             const pages = await extractPdfPagesTextItems(buf);
 
-            let colCenters = null; // { nameX, totalX, limitX, raceX, dutyX }
+            let colCenters = null;
 
             pages.forEach(pg => {
                 const rows = groupPdfItemsIntoRows(pg.items, 6);
@@ -12751,7 +13047,6 @@ async function handlePdfLimitsUpload(e) {
                     }
 
                     if (!colCenters) return;
-                    // Must start with a row number (编号) on the far left
                     const first = row.items[0];
                     if (!first || !/^\d{1,3}$/.test(first.str) || first.x > colCenters.nameX - 80) return;
 
@@ -12762,7 +13057,6 @@ async function handlePdfLimitsUpload(e) {
                     row.items.forEach(it => {
                         if (it === first) return;
                         const cx = it.x + (it.w / 2);
-                        // Check if it belongs to 老师姓名 column (between duty and race)
                         const distName = Math.abs(cx - colCenters.nameX);
                         const distRace = Math.abs(cx - colCenters.raceX);
                         const distTotal = Math.abs(cx - colCenters.totalX);
@@ -12780,9 +13074,7 @@ async function handlePdfLimitsUpload(e) {
                     });
 
                     const tName = nameParts.join(" ").trim();
-                    if (tName) {
-                        applyTeacherLimitRow(tName, totalVal, limitVal);
-                    }
+                    if (tName) stageRow(tName, totalVal, limitVal);
                 });
             });
         } else {
@@ -12811,26 +13103,121 @@ async function handlePdfLimitsUpload(e) {
                     const totalVal = idxTotal >= 0 ? parseInt(cols[idxTotal], 10) : NaN;
                     const limitVal = idxLimit >= 0 ? parseInt(cols[idxLimit], 10) : NaN;
                     if (tName && (!isNaN(totalVal) || !isNaN(limitVal))) {
-                        applyTeacherLimitRow(tName, totalVal, limitVal);
+                        stageRow(tName, totalVal, limitVal);
                     }
                 }
             });
         }
 
-        if (updatedCount > 0) {
-            saveTeachersData();
-            saveTeacherLimits();
-            populateTeacherSelects();
-            if (typeof populateAuthAndPortalTeacherSelects === "function") populateAuthAndPortalTeacherSelects();
-            renderDataManageTab();
-            renderAll();
-            renderMonthlyReport();
-            if (statusEl) statusEl.innerHTML = `<span class="badge badge-success">✅ 已抓取 ${updatedCount} 位老师的任教节数与校方指定顶限</span>`;
-            showToast(`🎉 成功导入 ${updatedCount} 位老师的【任教节数】与【每周顶限节】${newTeachersCreated > 0 ? `（含新增 ${newTeachersCreated} 位老师）` : ""}！`);
-        } else {
+        if (parsedRows.length === 0) {
             if (statusEl) statusEl.innerHTML = `<span class="badge badge-danger">⚠️ 未识别到节数与顶限资料</span>`;
             alert("未在文件中识别到《科任任教节数表》格式数据，请确认文件包含「老师姓名」、「总任教节数」、「能任教节数」。");
+            return;
         }
+
+        const warnings = [];
+        const verifyRows = [];
+        const seenNames = new Set();
+        let warnCount = 0;
+
+        parsedRows.forEach((row, idx) => {
+            const { name, totalTeaching, schoolLimit } = row;
+            const existingT = TEACHERS_DATA[name];
+            const schedTotal = existingT ? (parseInt(existingT.weeklyTotal || 0, 10) || 0) : null;
+            let statusNote = "✅ 正常";
+            let highlight = "";
+
+            if (seenNames.has(name)) {
+                warnCount++;
+                highlight = "danger";
+                statusNote = "⚠️ 重复行";
+                warnings.push(`【${name}】在文件中重复出现，将以最后一次数值为准。`);
+            }
+            seenNames.add(name);
+
+            if (isNaN(totalTeaching) || isNaN(schoolLimit)) {
+                warnCount++;
+                highlight = "warn";
+                statusNote = "⚠️ 数值缺失";
+                warnings.push(`【${name}】存在缺失数值（任教节数：${isNaN(totalTeaching) ? "空" : totalTeaching}，顶限：${isNaN(schoolLimit) ? "空" : schoolLimit}）。`);
+            } else if (totalTeaching > 45 || schoolLimit > 45 || totalTeaching < 0 || schoolLimit < 0) {
+                warnCount++;
+                highlight = "danger";
+                statusNote = "⚠️ 数值异常";
+                warnings.push(`【${name}】数值超出合理范围（任教 ${totalTeaching} 节 / 顶限 ${schoolLimit} 节），请确认是否抓错栏位！`);
+            } else if (schedTotal !== null && schedTotal > 0 && schedTotal !== totalTeaching) {
+                warnCount++;
+                highlight = "warn";
+                statusNote = `⚠️ 与课表不符`;
+                warnings.push(`【${name}】节数表总任教为 ${totalTeaching} 节，但当前已导入课表显示为 ${schedTotal} 节，请核对。`);
+            } else if (!existingT) {
+                statusNote = "🆕 新老师";
+            }
+
+            verifyRows.push({
+                _highlight: highlight,
+                cells: [
+                    idx + 1,
+                    name,
+                    isNaN(totalTeaching) ? "—" : totalTeaching,
+                    isNaN(schoolLimit) ? "—" : schoolLimit,
+                    schedTotal !== null ? schedTotal : "尚未导入课表",
+                    statusNote
+                ]
+            });
+        });
+
+        showImportVerifyModal({
+            title: "🔍 《科任任教节数表》抓取结果核对",
+            subtitle: `共解析 <strong>${parsedRows.length}</strong> 条记录，已自动与当前课表周节数交叉核对，请确认无误后写入：`,
+            stats: [
+                { text: `共解析 ${parsedRows.length} 位老师`, cls: "badge-primary" },
+                { text: warnCount > 0 ? `异常/提醒 ${warnCount} 项` : "全部正常一致", cls: warnCount > 0 ? "badge-warning" : "badge-success" }
+            ],
+            warnings,
+            headers: ["序号", "老师姓名", "总任教节数", "校方指定顶限", "当前课表周节数", "核对状态"],
+            rows: verifyRows,
+            confirmText: `✅ 确认写入 ${parsedRows.length} 位老师节数与顶限`,
+            onCancel: () => {
+                if (statusEl) statusEl.innerHTML = `<span class="badge badge-secondary">ℹ️ 已取消导入</span>`;
+                showToast("ℹ️ 已取消导入科任任教节数表，原资料未改动");
+            },
+            onConfirm: () => {
+                let updatedCount = 0;
+                let newTeachersCreated = 0;
+                parsedRows.forEach(({ name, totalTeaching, schoolLimit }) => {
+                    if (!TEACHERS_DATA[name]) {
+                        TEACHERS_DATA[name] = {
+                            name: name,
+                            weeklyTotal: !isNaN(totalTeaching) ? totalTeaching : 0,
+                            baseTeachingPeriods: !isNaN(totalTeaching) ? totalTeaching : 0,
+                            extraHomeroomPeriods: 0,
+                            periodFormula: String(!isNaN(totalTeaching) ? totalTeaching : 0),
+                            schedule: { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} },
+                            subjects: [],
+                            classes: []
+                        };
+                        newTeachersCreated++;
+                    } else if (!isNaN(totalTeaching) && totalTeaching >= 0) {
+                        TEACHERS_DATA[name].weeklyTotal = totalTeaching;
+                    }
+                    if (!isNaN(schoolLimit) && schoolLimit >= 0) {
+                        state.teacherLimits[name] = schoolLimit;
+                    }
+                    updatedCount++;
+                });
+
+                saveTeachersData();
+                saveTeacherLimits();
+                populateTeacherSelects();
+                if (typeof populateAuthAndPortalTeacherSelects === "function") populateAuthAndPortalTeacherSelects();
+                renderDataManageTab();
+                renderAll();
+                renderMonthlyReport();
+                if (statusEl) statusEl.innerHTML = `<span class="badge badge-success">✅ 已确认导入 ${updatedCount} 位老师的任教节数与校方指定顶限</span>`;
+                showToast(`🎉 已核对并导入 ${updatedCount} 位老师的【任教节数】与【每周顶限节】${newTeachersCreated > 0 ? `（含新增 ${newTeachersCreated} 位老师）` : ""}！`);
+            }
+        });
     } catch (err) {
         console.error(err);
         if (statusEl) statusEl.innerHTML = `<span class="badge badge-danger">❌ 解析失败</span>`;
@@ -12855,10 +13242,13 @@ async function handlePdfScheduleUpload(e) {
         const pages = await extractPdfPagesTextItems(buf);
 
         const parsedTeachers = {};
+        const pdfWarnings = [];
         const periodKeysList = ["晨读", "1", "2", "3", "4", "5", "6", "7", "初中下课", "高中下课", "9", "10", "11", "12"];
         const periodOrderSet = new Set(periodKeysList);
 
-        for (const pg of pages) {
+        for (let pgIdx = 0; pgIdx < pages.length; pgIdx++) {
+            const pg = pages[pgIdx];
+            const pgNo = pgIdx + 1;
             // 1. Find teacher name & period count header (e.g., 王棋传(12节+2节), 黄美琴(24节+特辅2节), 陈伟杰(16节+2节+特辅1节))
             const topRows = groupPdfItemsIntoRows(pg.items.filter(it => it.y > 680), 8);
             let teacherName = null;
@@ -12881,7 +13271,10 @@ async function handlePdfScheduleUpload(e) {
                     break;
                 }
             }
-            if (!teacherName) continue;
+            if (!teacherName) {
+                pdfWarnings.push(`PDF 第 ${pgNo} 页未识别到「姓名(X节)」标题，已跳过该页。`);
+                continue;
+            }
 
             // 2. Locate 5 weekday columns (星期一 .. 星期五)
             const dayHeaders = {};
@@ -12892,7 +13285,10 @@ async function handlePdfScheduleUpload(e) {
                     dayHeaders[idx + 1] = it.x + (it.w / 2);
                 }
             });
-            if (Object.keys(dayHeaders).length < 5) continue;
+            if (Object.keys(dayHeaders).length < 5) {
+                pdfWarnings.push(`PDF 第 ${pgNo} 页（${teacherName}）未完整识别到星期一～星期五栏头（仅找到 ${Object.keys(dayHeaders).length} 列），已跳过该页。`);
+                continue;
+            }
 
             const monX = dayHeaders[1];
             const dayCols = [1, 2, 3, 4, 5].map(d => ({ day: d, x: dayHeaders[d] }));
@@ -12911,7 +13307,10 @@ async function handlePdfScheduleUpload(e) {
                 }
             });
             periodAnchors.sort((a, b) => b.y - a.y);
-            if (periodAnchors.length === 0) continue;
+            if (periodAnchors.length === 0) {
+                pdfWarnings.push(`PDF 第 ${pgNo} 页（${teacherName}）未识别到左侧节次行，已跳过该页。`);
+                continue;
+            }
 
             // Estimate vertical boundaries between period rows
             const rowBands = periodAnchors.map((anc, idx) => {
@@ -13024,7 +13423,9 @@ async function handlePdfScheduleUpload(e) {
                 }
             });
 
-            if (!parsedTeachers[teacherName]) {
+            if (parsedTeachers[teacherName]) {
+                pdfWarnings.push(`PDF 第 ${pgNo} 页出现重复老师【${teacherName}】，已以第一次解析的课表为准，请确认是否有同名或重复页。`);
+            } else {
                 parsedTeachers[teacherName] = {
                     name: teacherName,
                     weeklyTotal: totalPeriods,
@@ -13046,7 +13447,18 @@ async function handlePdfScheduleUpload(e) {
             return;
         }
 
-        mergeUploadedTeachersData(parsedTeachers, "PDF 课表");
+        const modalData = buildScheduleVerifyModalData(parsedTeachers, "PDF", pdfWarnings);
+        showImportVerifyModal({
+            ...modalData,
+            confirmText: `✅ 确认写入 ${teacherCount} 位老师课表`,
+            onCancel: () => {
+                if (statusEl) statusEl.innerHTML = `<span class="badge badge-secondary">ℹ️ 已取消导入</span>`;
+                showToast("ℹ️ 已取消导入 PDF 课表，原课表未改动");
+            },
+            onConfirm: () => {
+                mergeUploadedTeachersData(parsedTeachers, "PDF 课表");
+            }
+        });
     } catch (err) {
         console.error(err);
         if (statusEl) statusEl.innerHTML = `<span class="badge badge-danger">❌ 解析失败</span>`;
@@ -13077,6 +13489,7 @@ function buildFullBackupObject(customLabel) {
         leaveApplications: state.leaveApplications || [],
         teacherPasswords: state.teacherPasswords || {},
         adminAccounts: state.adminAccounts || {},
+        classSchedules: state.classSchedules || {},
         teacherNoSub: state.teacherNoSub || {},
         teacherEmployment: state.teacherEmployment || {},
         teacherLimits: state.teacherLimits || {},
@@ -13318,6 +13731,13 @@ function applyBackupObjectToSystem(data, mode) {
             : data.adminAccounts;
         ensureDefaultAdminAccounts(false);
         saveAdminAccounts(true);
+    }
+
+    if (data.classSchedules && typeof data.classSchedules === "object") {
+        state.classSchedules = isMerge
+            ? { ...(state.classSchedules || {}), ...data.classSchedules }
+            : data.classSchedules;
+        saveClassSchedules(true);
     }
 
     if (data.teacherNoSub && typeof data.teacherNoSub === "object") {
@@ -17158,6 +17578,7 @@ function buildLanSyncPayload(timestampOverride) {
         teacherEmails: state.teacherEmails || {},
         teacherPasswords: state.teacherPasswords || {},
         adminAccounts: state.adminAccounts || {},
+        classSchedules: state.classSchedules || {},
         teacherNoSub: state.teacherNoSub || {},
         teacherEmployment: state.teacherEmployment || {},
         baseOverloadOverrides: typeof loadBaseOverloadOverrides === "function" ? loadBaseOverloadOverrides() : {},
@@ -17365,6 +17786,14 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
                     ensureDefaultAdminAccounts(false);
                     try { localStorage.setItem(STORAGE_KEY_ADMIN_ACCOUNTS, JSON.stringify(state.adminAccounts)); } catch (e) {}
                     idbSaveKey(STORAGE_KEY_ADMIN_ACCOUNTS, state.adminAccounts);
+                }
+            }
+            if (serverData.classSchedules && typeof serverData.classSchedules === "object") {
+                const recentlyEditedClsSched = (Date.now() - (lastLocalClassScheduleWriteAt || 0)) < 10000;
+                if (!recentlyEditedClsSched && Object.keys(serverData.classSchedules).length > 0) {
+                    state.classSchedules = serverData.classSchedules;
+                    try { localStorage.setItem(STORAGE_KEY_CLASS_SCHEDULES, JSON.stringify(state.classSchedules)); } catch (e) {}
+                    idbSaveKey(STORAGE_KEY_CLASS_SCHEDULES, state.classSchedules);
                 }
             }
             if (serverData.teacherEmails && typeof serverData.teacherEmails === "object" && Object.keys(serverData.teacherEmails).length > 0) {
@@ -18544,8 +18973,435 @@ window.saveChangedPersonalPassword = function() {
     showToast(`✅ 已成功修改 ${teacherName} 老师的登录密码并同步！ | Password updated & synced!`);
 };
 
+let lastLocalClassScheduleWriteAt = 0;
+
+function saveClassSchedules(skipSync) {
+    lastLocalClassScheduleWriteAt = Date.now();
+    try { localStorage.setItem(STORAGE_KEY_CLASS_SCHEDULES, JSON.stringify(state.classSchedules || {})); } catch (e) {}
+    if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_CLASS_SCHEDULES, state.classSchedules || {});
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
+    if (!skipSync && typeof scheduleCloudSync === "function") scheduleCloudSync();
+}
+
+function normalizeClassKeyForMatch(cls) {
+    return String(cls || "").replace(/\s+/g, "").replace(/[()（）]/g, "").toUpperCase();
+}
+
+function findHomeroomMatchForClass(rawClassName) {
+    const clean = String(rawClassName || "").trim();
+    if (!clean) return { matchedClass: clean, teacherName: "" };
+    const hrMap = state.homeroomMap || {};
+    if (hrMap[clean]) return { matchedClass: clean, teacherName: hrMap[clean] };
+    const normTarget = normalizeClassKeyForMatch(clean);
+    const matchedKey = Object.keys(hrMap).find(k => normalizeClassKeyForMatch(k) === normTarget);
+    if (matchedKey) return { matchedClass: matchedKey, teacherName: hrMap[matchedKey] };
+    return { matchedClass: clean, teacherName: "" };
+}
+
+function findClassScheduleForClass(className) {
+    const map = state.classSchedules || {};
+    if (map[className]) return map[className];
+    const normTarget = normalizeClassKeyForMatch(className);
+    const key = Object.keys(map).find(k => normalizeClassKeyForMatch(k) === normTarget);
+    return key ? map[key] : null;
+}
+
+function renderClassScheduleStatusBadge() {
+    const badgeEl = document.getElementById("classScheduleStatusBadge");
+    if (!badgeEl) return;
+    const count = Object.keys(state.classSchedules || {}).length;
+    if (count > 0) {
+        const linked = Object.keys(state.classSchedules).filter(c => Boolean(findHomeroomMatchForClass(c).teacherName)).length;
+        badgeEl.innerHTML = `<span class="badge badge-success">当前已上传：${count} 个班级课表（已自动关联 ${linked} 位班主任）</span>`;
+    } else {
+        badgeEl.innerHTML = `<span class="badge badge-secondary">当前尚未上传各班班级课表</span>`;
+    }
+}
+
+window.clearAllClassSchedules = function() {
+    const count = Object.keys(state.classSchedules || {}).length;
+    if (count === 0) {
+        showToast("ℹ️ 当前没有已上传的班级课表");
+        return;
+    }
+    if (!confirm(`确定要清空当前已上传的全部 ${count} 个班级课表吗？`)) return;
+    state.classSchedules = {};
+    saveClassSchedules(false);
+    renderClassScheduleStatusBadge();
+    if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(true);
+    const statusEl = document.getElementById("uploadStatusClassSchedule");
+    if (statusEl) statusEl.innerHTML = `<span class="badge badge-secondary">已清空班级课表</span>`;
+    showToast("🧹 已清空所有班级课表");
+};
+
+function countClassSchedulePeriods(scheduleObj) {
+    let total = 0;
+    if (!scheduleObj || typeof scheduleObj !== "object") return 0;
+    for (let d = 1; d <= 5; d++) {
+        const dayObj = scheduleObj[d] || {};
+        Object.keys(dayObj).forEach(pk => {
+            const normPk = String(pk).replace(/\s+/g, "");
+            if (normPk === "初中下课" || normPk === "高中下课") return;
+            const cell = dayObj[pk];
+            if (cell && (cell.subject || cell.rawText)) total++;
+        });
+    }
+    return total;
+}
+
+function mergeUploadedClassSchedules(parsedClasses, sourceLabel) {
+    const existing = (state.classSchedules && typeof state.classSchedules === "object") ? state.classSchedules : {};
+    const merged = { ...existing };
+    const updatedClasses = [];
+    const addedClasses = [];
+
+    Object.keys(parsedClasses || {}).forEach(clsKey => {
+        const match = findHomeroomMatchForClass(clsKey);
+        const canonicalKey = match.matchedClass || clsKey;
+        if (existing[canonicalKey]) updatedClasses.push(canonicalKey);
+        else addedClasses.push(canonicalKey);
+
+        merged[canonicalKey] = {
+            ...parsedClasses[clsKey],
+            className: canonicalKey,
+            homeroomTeacher: match.teacherName || ""
+        };
+    });
+
+    const preservedCount = Object.keys(existing).filter(k => !merged[k] || (!parsedClasses[k] && !Object.keys(parsedClasses).some(pk => findHomeroomMatchForClass(pk).matchedClass === k))).length;
+    state.classSchedules = merged;
+    saveClassSchedules(false);
+    renderClassScheduleStatusBadge();
+    if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(true);
+
+    const statusEl = document.getElementById("uploadStatusClassSchedule");
+    const totalNow = Object.keys(merged).length;
+    if (statusEl) {
+        statusEl.innerHTML = `<span class="badge badge-success">✅ 已写入 ${Object.keys(parsedClasses).length} 个班级（覆盖 ${updatedClasses.length} / 新增 ${addedClasses.length} / 保留 ${preservedCount}），共 ${totalNow} 班</span>`;
+    }
+    showToast(`🎉 ${sourceLabel}班级课表更新成功！覆盖 ${updatedClasses.length} 班、新增 ${addedClasses.length} 班，班主任可立即查阅本班课表！`);
+}
+
+function extractClassNameFromHeaderLines(topRows) {
+    const knownClasses = Array.from(new Set([
+        ...Object.keys(state.homeroomMap || {}),
+        ...(typeof getAllSchoolClasses === "function" ? getAllSchoolClasses() : [])
+    ])).filter(Boolean).sort((a, b) => b.length - a.length);
+
+    for (const r of topRows) {
+        const lineText = r.items.map(i => i.str).join("").replace(/\s+/g, "");
+        if (!lineText) continue;
+        // 1. Exact/substring match against known school classes (longest first)
+        for (const kc of knownClasses) {
+            const normKc = normalizeClassKeyForMatch(kc);
+            if (normKc && normalizeClassKeyForMatch(lineText).includes(normKc)) {
+                return kc;
+            }
+        }
+    }
+
+    // 2. Regex fallback for standard Malaysian independent school class codes (e.g. J1S, S2S餐, J3R, S3C文)
+    for (const r of topRows) {
+        const lineText = r.items.map(i => i.str).join("").replace(/\s+/g, "");
+        const cleaned = lineText.replace(/安顺三民独立中学|课程表|课表|班级课表|班级|[\(（]\d+节.*?[\)）]/g, "");
+        const m = cleaned.match(/([JS][1-3][A-Z\u4e00-\u9fa5]{1,3}|(?:初|高)[一二三][A-Z\u4e00-\u9fa5]{1,3})/i);
+        if (m) return m[1].trim();
+    }
+    return null;
+}
+
+window.handleClassScheduleUpload = async function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const statusEl = document.getElementById("uploadStatusClassSchedule");
+    const lowerName = file.name.toLowerCase();
+
+    try {
+        const parsedClasses = {};
+        const warnings = [];
+        const periodKeysList = ["晨读", "1", "2", "3", "4", "5", "6", "7", "初中下课", "高中下课", "9", "10", "11", "12"];
+        const periodOrderSet = new Set(periodKeysList);
+
+        if (lowerName.endsWith(".pdf")) {
+            if (statusEl) statusEl.innerHTML = `<span class="badge badge-warning">⏳ 正在逐页解析《各班班级课表》PDF，请稍候...</span>`;
+            const buf = await file.arrayBuffer();
+            const pages = await extractPdfPagesTextItems(buf);
+
+            for (let pgIdx = 0; pgIdx < pages.length; pgIdx++) {
+                const pg = pages[pgIdx];
+                const pgNo = pgIdx + 1;
+                const topRows = groupPdfItemsIntoRows(pg.items.filter(it => it.y > 680), 8);
+                const className = extractClassNameFromHeaderLines(topRows);
+                if (!className) {
+                    warnings.push(`PDF 第 ${pgNo} 页未识别到班级名称，已跳过该页。`);
+                    continue;
+                }
+
+                const dayHeaders = {};
+                const dayNames = ["星期一", "星期二", "星期三", "星期四", "星期五"];
+                pg.items.forEach(it => {
+                    const idx = dayNames.indexOf(it.str.replace(/\s+/g, ""));
+                    if (idx >= 0) dayHeaders[idx + 1] = it.x + (it.w / 2);
+                });
+                if (Object.keys(dayHeaders).length < 5) {
+                    warnings.push(`PDF 第 ${pgNo} 页（${className}）未完整识别星期一～星期五栏头，已跳过。`);
+                    continue;
+                }
+
+                const monX = dayHeaders[1];
+                const dayCols = [1, 2, 3, 4, 5].map(d => ({ day: d, x: dayHeaders[d] }));
+                const leftColMaxX = monX - 25;
+
+                const leftItems = pg.items.filter(it => it.x < leftColMaxX).sort((a, b) => b.y - a.y);
+                const periodAnchors = [];
+                leftItems.forEach(it => {
+                    const clean = it.str.replace(/\s+/g, "");
+                    if (periodOrderSet.has(clean) && !periodAnchors.some(a => a.key === clean)) {
+                        periodAnchors.push({ key: clean, y: it.y });
+                    }
+                });
+                periodAnchors.sort((a, b) => b.y - a.y);
+                if (periodAnchors.length === 0) {
+                    warnings.push(`PDF 第 ${pgNo} 页（${className}）未识别到左侧节次行，已跳过。`);
+                    continue;
+                }
+
+                const rowBands = periodAnchors.map((anc, idx) => {
+                    const prevY = idx > 0 ? periodAnchors[idx - 1].y : anc.y + 38;
+                    const nextY = idx < periodAnchors.length - 1 ? periodAnchors[idx + 1].y : anc.y - 38;
+                    return { key: anc.key, topY: (anc.y + prevY) / 2, bottomY: (anc.y + nextY) / 2 };
+                });
+
+                const gridItems = pg.items.filter(it => {
+                    const cx = it.x + (it.w / 2);
+                    if (cx < leftColMaxX) return false;
+                    if (it.y > rowBands[0].topY + 10) return false;
+                    const clean = it.str.replace(/\s+/g, "");
+                    if (dayNames.includes(clean)) return false;
+                    if (/^(全校下课|休息5分钟)$/.test(clean)) return false;
+                    if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(clean)) return false;
+                    return true;
+                });
+
+                const cellBuckets = {};
+                gridItems.forEach(it => {
+                    const cx = it.x + (it.w / 2);
+                    let bestDay = 1, bestDx = Infinity;
+                    dayCols.forEach(dc => {
+                        const dx = Math.abs(cx - dc.x);
+                        if (dx < bestDx) { bestDx = dx; bestDay = dc.day; }
+                    });
+                    let bestPeriod = null, bestDy = Infinity;
+                    for (const band of rowBands) {
+                        if (it.y <= band.topY && it.y >= band.bottomY) { bestPeriod = band.key; break; }
+                        const dy = Math.abs(it.y - (band.topY + band.bottomY) / 2);
+                        if (dy < bestDy) { bestDy = dy; bestPeriod = band.key; }
+                    }
+                    if (!bestPeriod) return;
+                    const bk = `${bestDay}__${bestPeriod}`;
+                    if (!cellBuckets[bk]) cellBuckets[bk] = [];
+                    cellBuckets[bk].push(it);
+                });
+
+                const schedule = { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} };
+                Object.keys(cellBuckets).forEach(bk => {
+                    const [dStr, pKey] = bk.split("__");
+                    const d = parseInt(dStr, 10);
+                    const cellItems = cellBuckets[bk].sort((a, b) => b.y - a.y || a.x - b.x);
+                    const rawLines = [];
+                    cellItems.forEach(it => {
+                        const last = rawLines[rawLines.length - 1];
+                        if (last && Math.abs(last.y - it.y) <= 4) last.text += it.str;
+                        else rawLines.push({ y: it.y, text: it.str });
+                    });
+                    const combined = rawLines.map(l => l.text.trim()).filter(Boolean).join(" ").trim();
+                    if (!combined) return;
+
+                    let subject = combined;
+                    let teacherName = "";
+                    const m = combined.match(/^(.*?)\s*[\(（]([^\)）]+)[\)）]\s*$/);
+                    if (m) {
+                        subject = m[1].trim();
+                        teacherName = m[2].trim();
+                    } else if (rawLines.length >= 2) {
+                        subject = rawLines[0].text.trim();
+                        teacherName = rawLines.slice(1).map(l => l.text.trim()).join(" ");
+                    }
+                    schedule[d][pKey] = { subject, teacherName, rawText: combined };
+                });
+
+                if (parsedClasses[className]) {
+                    warnings.push(`PDF 第 ${pgNo} 页出现重复班级【${className}】，已以第一次解析结果为准，请核对。`);
+                } else {
+                    parsedClasses[className] = {
+                        className,
+                        schedule,
+                        weeklyPeriods: countClassSchedulePeriods(schedule)
+                    };
+                }
+            }
+        } else {
+            // Excel / CSV class schedule parser
+            const buf = await file.arrayBuffer();
+            let csvText = "";
+            if ((lowerName.endsWith(".xlsx") || lowerName.endsWith(".xls")) && typeof XLSX !== "undefined") {
+                const wb = XLSX.read(new Uint8Array(buf), { type: "array" });
+                csvText = wb.SheetNames.map(sn => `###SHEET:${sn}\n` + XLSX.utils.sheet_to_csv(wb.Sheets[sn])).join("\n");
+            } else {
+                csvText = new TextDecoder("utf-8").decode(buf);
+                if (!csvText.includes("星期") && !csvText.includes("节")) {
+                    csvText = new TextDecoder("gbk").decode(buf);
+                }
+            }
+
+            const lines = csvText.split(/\r?\n/);
+            let currentClass = null;
+            let dayColMap = {};
+            const dayNames = ["星期一", "星期二", "星期三", "星期四", "星期五"];
+
+            lines.forEach(rawLine => {
+                const line = rawLine.trim();
+                if (!line) return;
+                if (line.startsWith("###SHEET:")) {
+                    const sheetName = line.replace("###SHEET:", "").trim();
+                    const maybe = extractClassNameFromHeaderLines([{ items: [{ str: sheetName }] }]);
+                    if (maybe) {
+                        currentClass = maybe;
+                        if (!parsedClasses[currentClass]) {
+                            parsedClasses[currentClass] = { className: currentClass, schedule: { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} }, weeklyPeriods: 0 };
+                        }
+                    }
+                    return;
+                }
+                const cols = line.split(",").map(c => c.replace(/^"|"$/g, "").trim());
+                const joined = cols.join(" ");
+                if (dayNames.every(dn => joined.includes(dn))) {
+                    dayColMap = {};
+                    cols.forEach((c, idx) => {
+                        const di = dayNames.indexOf(c.replace(/\s+/g, ""));
+                        if (di >= 0) dayColMap[di + 1] = idx;
+                    });
+                    return;
+                }
+                const headerClass = !cols[0] && cols.some(Boolean) ? null : extractClassNameFromHeaderLines([{ items: cols.map(s => ({ str: s })) }]);
+                if (headerClass && Object.keys(dayColMap).length === 0) {
+                    currentClass = headerClass;
+                    if (!parsedClasses[currentClass]) {
+                        parsedClasses[currentClass] = { className: currentClass, schedule: { 1: {}, 2: {}, 3: {}, 4: {}, 5: {} }, weeklyPeriods: 0 };
+                    }
+                    return;
+                }
+                if (currentClass && Object.keys(dayColMap).length >= 5) {
+                    const pKey = cols.find(c => periodOrderSet.has(c.replace(/\s+/g, "")));
+                    if (pKey) {
+                        const cleanPk = pKey.replace(/\s+/g, "");
+                        for (let d = 1; d <= 5; d++) {
+                            const val = String(cols[dayColMap[d]] || "").trim();
+                            if (!val || /^(全校下课|休息5分钟)$/.test(val)) continue;
+                            const m = val.match(/^(.*?)\s*[\(（]([^\)）]+)[\)）]\s*$/);
+                            parsedClasses[currentClass].schedule[d][cleanPk] = {
+                                subject: m ? m[1].trim() : val,
+                                teacherName: m ? m[2].trim() : "",
+                                rawText: val
+                            };
+                        }
+                    }
+                }
+            });
+
+            Object.keys(parsedClasses).forEach(k => {
+                parsedClasses[k].weeklyPeriods = countClassSchedulePeriods(parsedClasses[k].schedule);
+                if (parsedClasses[k].weeklyPeriods === 0) delete parsedClasses[k];
+            });
+        }
+
+        const classKeys = Object.keys(parsedClasses).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
+        if (classKeys.length === 0) {
+            if (statusEl) statusEl.innerHTML = `<span class="badge badge-danger">⚠️ 未识别到班级课表</span>`;
+            alert("未能从文件中识别到任何班级课表！请确认文件包含班级名称（如 J1S、S2S餐）与「星期一～星期五」课表网格。");
+            return;
+        }
+
+        const existing = state.classSchedules || {};
+        const verifyRows = [];
+        let linkedCount = 0;
+        let unlinkedCount = 0;
+        let warnCount = warnings.length;
+
+        classKeys.forEach((clsName, idx) => {
+            const clsObj = parsedClasses[clsName];
+            const match = findHomeroomMatchForClass(clsName);
+            const hasHr = Boolean(match.teacherName);
+            if (hasHr) linkedCount++; else unlinkedCount++;
+            const isOverwrite = Boolean(existing[match.matchedClass || clsName]);
+            let statusNote = hasHr ? "✅ 已连结班主任" : "⚠️ 未找到班主任";
+            let highlight = "";
+
+            if (!hasHr) {
+                highlight = "warn";
+                warnCount++;
+                warnings.push(`班级【${clsName}】在「各班班主任名单」中未找到对应班主任，请先确认班主任名单或核对班级名称是否一致。`);
+            } else if (clsObj.weeklyPeriods === 0) {
+                highlight = "danger";
+                statusNote = "⚠️ 空课表";
+                warnCount++;
+                warnings.push(`班级【${clsName}】未抓取到任何节次，请确认源文件内容。`);
+            }
+
+            verifyRows.push({
+                _highlight: highlight,
+                cells: [
+                    idx + 1,
+                    match.matchedClass || clsName,
+                    hasHr ? match.teacherName : "— 未关联 —",
+                    clsObj.weeklyPeriods,
+                    isOverwrite ? "覆盖旧班课表" : "新增班课表",
+                    statusNote
+                ]
+            });
+        });
+
+        const srcLabel = lowerName.endsWith(".pdf") ? "PDF" : "Excel/CSV";
+        showImportVerifyModal({
+            title: `🔍 《各班班级课表》(${srcLabel}) 抓取与班主任关联核对`,
+            subtitle: `已自动与「各班班主任名单」交叉关联！只有对应班级的<strong>班主任 (Form Teacher)</strong> 登录后才能查阅本班课表，<strong>非班主任完全不可见</strong>。`,
+            stats: [
+                { text: `解析班级 ${classKeys.length} 个`, cls: "badge-primary" },
+                { text: `已连结班主任 ${linkedCount} 个`, cls: "badge-success" },
+                ...(unlinkedCount > 0 ? [{ text: `未关联班主任 ${unlinkedCount} 个`, cls: "badge-warning" }] : []),
+                ...(warnCount > 0 ? [{ text: `异常/提醒 ${warnCount} 项`, cls: "badge-warning" }] : [])
+            ],
+            warnings,
+            headers: ["序号", "班级", "自动关联班主任 (Form Teacher)", "实抓节数", "写入方式", "核对状态"],
+            rows: verifyRows,
+            confirmText: `✅ 确认无误，写入 ${classKeys.length} 个班级课表`,
+            onCancel: () => {
+                if (statusEl) statusEl.innerHTML = `<span class="badge badge-secondary">ℹ️ 已取消导入</span>`;
+                showToast("ℹ️ 已取消导入班级课表，原资料未改动");
+            },
+            onConfirm: () => {
+                mergeUploadedClassSchedules(parsedClasses, srcLabel);
+            }
+        });
+    } catch (err) {
+        console.error(err);
+        if (statusEl) statusEl.innerHTML = `<span class="badge badge-danger">❌ 解析失败</span>`;
+        alert("解析《各班班级课表》出错：" + err.message);
+    } finally {
+        e.target.value = "";
+    }
+};
+
 // Teacher Portal Sub-Tab Navigation
 window.switchTeacherPortalSubTab = function(targetPanelId) {
+    const teacherName = getActivePortalTeacherName();
+    const hrClasses = getHomeroomClassesOfTeacher(teacherName);
+
+    // Strictly block non-form teachers from viewing class timetables
+    if (targetPanelId === "tp-panel-class-timetable" && hrClasses.length === 0) {
+        targetPanelId = "tp-panel-apply";
+    }
+
     document.querySelectorAll(".tp-nav-btn").forEach(b => {
         b.classList.toggle("active", b.getAttribute("data-tptarget") === targetPanelId);
     });
@@ -18555,6 +19411,99 @@ window.switchTeacherPortalSubTab = function(targetPanelId) {
     if (targetPanelId === "tp-panel-tasks") renderTeacherPortalTasks();
     if (targetPanelId === "tp-panel-history") renderTeacherPortalHistory();
     if (targetPanelId === "tp-panel-schedule") renderTeacherPortalSchedule();
+    if (targetPanelId === "tp-panel-class-timetable") renderTeacherPortalClassTimetable();
+};
+
+window.renderTeacherPortalClassTimetable = function(selectedClass) {
+    const container = document.getElementById("tpClassTimetableContainer");
+    const selectWrap = document.getElementById("tpClassTimetableSelectWrap");
+    const selectEl = document.getElementById("tpClassTimetableSelect");
+    if (!container) return;
+
+    const teacherName = getActivePortalTeacherName();
+    const hrClasses = getHomeroomClassesOfTeacher(teacherName);
+
+    // Strict guard: non-form teachers never see any class timetable content
+    if (hrClasses.length === 0) {
+        container.innerHTML = "";
+        if (selectWrap) selectWrap.style.display = "none";
+        return;
+    }
+
+    const activeClass = (selectedClass && hrClasses.includes(selectedClass)) ? selectedClass : hrClasses[0];
+    if (selectWrap && selectEl) {
+        if (hrClasses.length > 1) {
+            selectWrap.style.display = "flex";
+            selectEl.innerHTML = hrClasses.map(c => `<option value="${c}" ${c === activeClass ? "selected" : ""}>${c}</option>`).join("");
+        } else {
+            selectWrap.style.display = "none";
+        }
+    }
+
+    const clsData = findClassScheduleForClass(activeClass);
+    if (!clsData || !clsData.schedule) {
+        container.innerHTML = `
+            <div style="text-align:center; padding:32px 16px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; color:#475569;">
+                <div style="font-size:32px; margin-bottom:8px;">🏫</div>
+                <div style="font-weight:700; font-size:15px;">尚未上传 ${activeClass} 班的课表</div>
+                <div style="font-size:13px; margin-top:4px;">Class timetable for <strong>${activeClass}</strong> has not been uploaded by Academic Affairs yet.</div>
+            </div>
+        `;
+        return;
+    }
+
+    const esc = (s) => String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    const rowsHtml = PERIOD_DEFS.map(p => {
+        const isRecess = (p.key === "初中下课" || p.key === "高中下课");
+        const cellsHtml = [1, 2, 3, 4, 5].map(d => {
+            if (isRecess) {
+                return `<td style="text-align:center; color:#94a3b8; font-size:12px; background:#f8fafc;">下课 / Recess</td>`;
+            }
+            const cell = clsData.schedule[d]?.[p.key];
+            if (!cell || (!cell.subject && !cell.rawText)) {
+                return `<td style="text-align:center; color:#cbd5e1;">—</td>`;
+            }
+            const subj = esc(cell.subject || cell.rawText);
+            const tchr = cell.teacherName ? `<div style="font-size:11.5px; color:#0f766e; margin-top:2px;">${esc(cell.teacherName)}</div>` : "";
+            return `<td style="text-align:center; vertical-align:middle;"><div style="font-weight:700; color:#1e293b;">${subj}</div>${tchr}</td>`;
+        }).join("");
+
+        return `
+            <tr>
+                <td style="font-weight:700; white-space:nowrap; background:#f8fafc;">
+                    ${esc(getBilingualPeriodLabel(p.key, p.label))}
+                    <div style="font-size:11px; color:#64748b; font-weight:400;">${esc(p.time || "")}</div>
+                </td>
+                ${cellsHtml}
+            </tr>
+        `;
+    }).join("");
+
+    container.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <div style="font-size:15px; font-weight:800; color:#0f766e;">
+                🏫 班级 / Class：${esc(activeClass)} &nbsp;|&nbsp; 班主任 / Form Teacher：${esc(teacherName)}
+            </div>
+            <span class="badge badge-success" style="font-size:12px;">已核对关联 · 共 ${countClassSchedulePeriods(clsData.schedule)} 节</span>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" style="width:100%; border:1px solid #cbd5e1;">
+                <thead>
+                    <tr>
+                        <th style="min-width:130px;">节次 / Period</th>
+                        <th style="text-align:center;">星期一 / Mon</th>
+                        <th style="text-align:center;">星期二 / Tue</th>
+                        <th style="text-align:center;">星期三 / Wed</th>
+                        <th style="text-align:center;">星期四 / Thu</th>
+                        <th style="text-align:center;">星期五 / Fri</th>
+                    </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+        </div>
+    `;
 };
 
 window.renderTeacherPortalAll = function(keepCurrentDraft) {
@@ -18579,6 +19528,24 @@ window.renderTeacherPortalAll = function(keepCurrentDraft) {
         } else {
             hrBadge.style.display = "none";
         }
+    }
+
+    const classTabBtn = document.getElementById("tpNavBtnClassTimetable");
+    const classPanel = document.getElementById("tp-panel-class-timetable");
+    if (hrClasses.length > 0) {
+        if (classTabBtn) classTabBtn.style.display = "flex";
+        renderTeacherPortalClassTimetable();
+    } else {
+        if (classTabBtn) {
+            classTabBtn.style.display = "none";
+            classTabBtn.classList.remove("active");
+        }
+        if (classPanel && classPanel.classList.contains("active")) {
+            classPanel.classList.remove("active");
+            switchTeacherPortalSubTab("tp-panel-apply");
+        }
+        const clsContainer = document.getElementById("tpClassTimetableContainer");
+        if (clsContainer) clsContainer.innerHTML = "";
     }
 
     const subjEl = document.getElementById("tpHeroSubjects");

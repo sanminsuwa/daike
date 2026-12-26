@@ -5612,6 +5612,9 @@ function saveTeacherPasswords() {
         localStorage.setItem(STORAGE_KEY_TEACHER_PASSWORDS, JSON.stringify(state.teacherPasswords));
     } catch (e) {}
     idbSaveKey(STORAGE_KEY_TEACHER_PASSWORDS, state.teacherPasswords);
+    if (typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleLanSyncPush === "function") {
+        window.scheduleLanSyncPush();
+    }
 }
 
 function getTeacherPassword(teacherName) {
@@ -5774,6 +5777,9 @@ function touchAdminWriteTimestamp() {
         hasPendingLocalAdminWrite = true;
     }
     try { localStorage.setItem("school_sub_admin_updated_at_v1", String(nowTs)); } catch (e) {}
+    if (typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleLanSyncPush === "function") {
+        window.scheduleLanSyncPush();
+    }
 }
 
 function saveHomeroomMap() {
@@ -12812,6 +12818,9 @@ async function handlePdfHomeroomUpload(e) {
 
             pages.forEach(pg => {
                 const rows = groupPdfItemsIntoRows(pg.items, 6);
+                const pageTeachers = []; // { name, y }
+                const pageClasses = [];  // { className, y }
+
                 rows.forEach(row => {
                     const rowText = row.items.map(i => i.str).join(" ");
                     if (/安顺三民|各\s*班\s*班\s*主\s*任/.test(rowText)) return;
@@ -12839,24 +12848,50 @@ async function handlePdfHomeroomUpload(e) {
 
                     const teacherParts = [];
                     const classParts = [];
+                    let tYSum = 0, tCnt = 0;
+                    let cYSum = 0, cCnt = 0;
+
                     row.items.forEach(it => {
                         if (it.x <= seqMaxX && /^\d+$/.test(it.str)) return;
                         if (it.x < splitMidX) {
                             teacherParts.push(it.str);
+                            tYSum += it.y;
+                            tCnt++;
                         } else {
                             classParts.push(it.str);
+                            cYSum += it.y;
+                            cCnt++;
                         }
                     });
 
                     const tName = teacherParts.join("").trim();
                     const cName = classParts.join("").trim();
                     if (tName && tName !== "班主任" && !/^\d+$/.test(tName) && !isSummaryRowText(tName)) {
-                        currentTeacher = tName;
+                        pageTeachers.push({ name: tName, y: tCnt > 0 ? tYSum / tCnt : row.y });
                     }
-                    if (cName && cName !== "班级" && !isSummaryRowText(cName) && currentTeacher) {
-                        parsedEntries.push({ className: cName, teacherName: currentTeacher });
+                    if (cName && cName !== "班级" && !isSummaryRowText(cName)) {
+                        pageClasses.push({ className: cName, y: cCnt > 0 ? cYSum / cCnt : row.y });
                     }
                 });
+
+                // Assign each class to the vertically CLOSEST teacher anchor!
+                // This fixes vertically merged cells like 黄传金 spanning S1X理 + S1X商,
+                // 李梅美 spanning S2X理 + S2X商, and 曾佩云 spanning S3C商 + S3C文!
+                if (pageTeachers.length > 0) {
+                    pageClasses.forEach(cls => {
+                        let bestTeacher = pageTeachers[0];
+                        let bestDy = Math.abs(cls.y - bestTeacher.y);
+                        for (let i = 1; i < pageTeachers.length; i++) {
+                            const dy = Math.abs(cls.y - pageTeachers[i].y);
+                            if (dy < bestDy) {
+                                bestDy = dy;
+                                bestTeacher = pageTeachers[i];
+                            }
+                        }
+                        parsedEntries.push({ className: cls.className, teacherName: bestTeacher.name });
+                        currentTeacher = bestTeacher.name;
+                    });
+                }
             });
         } else {
             // Excel / CSV fallback supporting merged teacher cells
@@ -18311,7 +18346,9 @@ function saveAdminAccounts(skipSync) {
     try { localStorage.setItem(STORAGE_KEY_ADMIN_ACCOUNTS, JSON.stringify(state.adminAccounts)); } catch (e) {}
     if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_ADMIN_ACCOUNTS, state.adminAccounts);
     if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
-    if (!skipSync && typeof scheduleCloudSync === "function") scheduleCloudSync();
+    if (!skipSync && typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleLanSyncPush === "function") {
+        window.scheduleLanSyncPush();
+    }
 }
 
 function findAdminAccountEntry(rawUsername) {
@@ -18980,7 +19017,9 @@ function saveClassSchedules(skipSync) {
     try { localStorage.setItem(STORAGE_KEY_CLASS_SCHEDULES, JSON.stringify(state.classSchedules || {})); } catch (e) {}
     if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_CLASS_SCHEDULES, state.classSchedules || {});
     if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
-    if (!skipSync && typeof scheduleCloudSync === "function") scheduleCloudSync();
+    if (!skipSync && typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleLanSyncPush === "function") {
+        window.scheduleLanSyncPush();
+    }
 }
 
 function normalizeClassKeyForMatch(cls) {
@@ -19379,6 +19418,7 @@ window.handleClassScheduleUpload = async function(e) {
 
         const existing = state.classSchedules || {};
         const verifyRows = [];
+        const baseToTeachers = {}; // baseClass -> Set of { clsName, teacherName }
         let linkedCount = 0;
         let unlinkedCount = 0;
         let warnCount = warnings.length;
@@ -19387,7 +19427,14 @@ window.handleClassScheduleUpload = async function(e) {
             const clsObj = parsedClasses[clsName];
             const match = findHomeroomMatchForClass(clsName);
             const hasHr = Boolean(match.teacherName);
-            if (hasHr) linkedCount++; else unlinkedCount++;
+            if (hasHr) {
+                linkedCount++;
+                const bKey = getBaseClassForStream(clsName);
+                if (!baseToTeachers[bKey]) baseToTeachers[bKey] = [];
+                baseToTeachers[bKey].push({ clsName, teacherName: match.teacherName });
+            } else {
+                unlinkedCount++;
+            }
             const displayKey = match.isStreamVariant ? normalizeStreamDisplayClassName(clsName) : (match.matchedClass || clsName);
             const isOverwrite = Boolean(existing[displayKey]);
             let statusNote = hasHr
@@ -19420,6 +19467,14 @@ window.handleClassScheduleUpload = async function(e) {
         });
 
         const srcLabel = lowerName.endsWith(".pdf") ? "PDF" : "Excel/CSV";
+        Object.keys(baseToTeachers).forEach(bKey => {
+            const entries = baseToTeachers[bKey];
+            const distinctTeachers = Array.from(new Set(entries.map(x => x.teacherName)));
+            if (entries.length > 1 && distinctTeachers.length > 1) {
+                warnCount++;
+                warnings.push(`⚠️ 检测到分流班级【${bKey}】的班主任不一致（${entries.map(x => `${x.clsName}→${x.teacherName}`).join("，")}）！请先重新上传新版《各班班主任名单》PDF 或在【各班班主任设定与查询】中修正。`);
+            }
+        });
         showImportVerifyModal({
             title: `🔍 《各班班级课表》(${srcLabel}) 抓取与班主任关联核对`,
             subtitle: `已自动与「各班班主任名单」交叉关联！只有对应班级的<strong>班主任 (Form Teacher)</strong> 登录后才能查阅本班课表，<strong>非班主任完全不可见</strong>。`,

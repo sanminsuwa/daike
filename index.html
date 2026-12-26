@@ -18984,26 +18984,63 @@ function saveClassSchedules(skipSync) {
 }
 
 function normalizeClassKeyForMatch(cls) {
-    return String(cls || "").replace(/\s+/g, "").replace(/[()（）]/g, "").toUpperCase();
+    let s = String(cls || "").replace(/\s+/g, "").replace(/[()（）]/g, "").toUpperCase();
+    // Normalize shorthand like "3C文" / "3C商" -> "S3C文" / "S3C商"
+    if (/^[1-3][A-Z][\u4e00-\u9fa5]+$/.test(s)) {
+        s = "S" + s;
+    }
+    return s;
+}
+
+function getBaseClassForStream(rawClassName) {
+    const norm = normalizeClassKeyForMatch(rawClassName);
+    // e.g. S1X理 -> S1X, S1X商 -> S1X, S2X理 -> S2X, S3C文 -> S3C
+    const m = norm.match(/^([JS][1-3][A-Z])([\u4e00-\u9fa5]+)$/);
+    if (m) return m[1];
+    return norm;
 }
 
 function findHomeroomMatchForClass(rawClassName) {
-    const clean = String(rawClassName || "").trim();
-    if (!clean) return { matchedClass: clean, teacherName: "" };
+    const clean = normalizeStreamDisplayClassName(rawClassName);
+    if (!clean) return { matchedClass: clean, teacherName: "", isStreamVariant: false, baseClass: "" };
     const hrMap = state.homeroomMap || {};
-    if (hrMap[clean]) return { matchedClass: clean, teacherName: hrMap[clean] };
+    // 1. Exact key match
+    if (hrMap[clean]) return { matchedClass: clean, teacherName: hrMap[clean], isStreamVariant: false, baseClass: getBaseClassForStream(clean) };
+    // 2. Normalized exact match (whitespace/case)
     const normTarget = normalizeClassKeyForMatch(clean);
-    const matchedKey = Object.keys(hrMap).find(k => normalizeClassKeyForMatch(k) === normTarget);
-    if (matchedKey) return { matchedClass: matchedKey, teacherName: hrMap[matchedKey] };
-    return { matchedClass: clean, teacherName: "" };
+    const exactNormKey = Object.keys(hrMap).find(k => normalizeClassKeyForMatch(k) === normTarget);
+    if (exactNormKey) return { matchedClass: exactNormKey, teacherName: hrMap[exactNormKey], isStreamVariant: false, baseClass: getBaseClassForStream(exactNormKey) };
+    // 3. Stream-to-base-class fallback (e.g. S1X理 / S1X商 -> S1X, S2X理 / S2X商 -> S2X, S3C商 / S3C文 -> S3C)
+    const baseKey = getBaseClassForStream(clean);
+    if (baseKey && baseKey !== normTarget) {
+        const baseHrKey = Object.keys(hrMap).find(k => normalizeClassKeyForMatch(k) === baseKey);
+        if (baseHrKey) {
+            return { matchedClass: baseHrKey, teacherName: hrMap[baseHrKey], isStreamVariant: true, baseClass: baseHrKey };
+        }
+    }
+    return { matchedClass: clean, teacherName: "", isStreamVariant: false, baseClass: baseKey };
 }
 
-function findClassScheduleForClass(className) {
+function normalizeStreamDisplayClassName(rawClassName) {
+    const s = String(rawClassName || "").replace(/\s+/g, "").trim();
+    if (/^[1-3][A-Z][\u4e00-\u9fa5]+$/i.test(s)) {
+        return "S" + s.toUpperCase().replace(/^S/i, "");
+    }
+    return s;
+}
+
+function findAllClassSchedulesForHomeroomClass(hrClassName) {
     const map = state.classSchedules || {};
-    if (map[className]) return map[className];
-    const normTarget = normalizeClassKeyForMatch(className);
-    const key = Object.keys(map).find(k => normalizeClassKeyForMatch(k) === normTarget);
-    return key ? map[key] : null;
+    const normHr = normalizeClassKeyForMatch(hrClassName);
+    const results = [];
+    Object.keys(map).sort((a, b) => a.localeCompare(b, "zh-Hans-CN")).forEach(k => {
+        const normK = normalizeClassKeyForMatch(k);
+        const baseK = getBaseClassForStream(k);
+        if (normK === normHr || baseK === normHr) {
+            results.push({ key: k, data: map[k] });
+        }
+    });
+    return results;
 }
 
 function renderClassScheduleStatusBadge() {
@@ -19057,18 +19094,24 @@ function mergeUploadedClassSchedules(parsedClasses, sourceLabel) {
 
     Object.keys(parsedClasses || {}).forEach(clsKey => {
         const match = findHomeroomMatchForClass(clsKey);
-        const canonicalKey = match.matchedClass || clsKey;
-        if (existing[canonicalKey]) updatedClasses.push(canonicalKey);
-        else addedClasses.push(canonicalKey);
+        // Keep stream variants (e.g. S1X理, S1X商, S2X理, S2X商, S3C商, S3C文) as SEPARATE entries so both are preserved!
+        const storeKey = match.isStreamVariant ? normalizeStreamDisplayClassName(clsKey) : (match.matchedClass || normalizeStreamDisplayClassName(clsKey));
+        if (existing[storeKey]) updatedClasses.push(storeKey);
+        else addedClasses.push(storeKey);
 
-        merged[canonicalKey] = {
+        merged[storeKey] = {
             ...parsedClasses[clsKey],
-            className: canonicalKey,
+            className: storeKey,
+            baseClass: match.isStreamVariant ? match.matchedClass : storeKey,
             homeroomTeacher: match.teacherName || ""
         };
     });
 
-    const preservedCount = Object.keys(existing).filter(k => !merged[k] || (!parsedClasses[k] && !Object.keys(parsedClasses).some(pk => findHomeroomMatchForClass(pk).matchedClass === k))).length;
+    const newKeys = new Set(Object.keys(parsedClasses || {}).map(pk => {
+        const m = findHomeroomMatchForClass(pk);
+        return m.isStreamVariant ? normalizeStreamDisplayClassName(pk) : (m.matchedClass || normalizeStreamDisplayClassName(pk));
+    }));
+    const preservedCount = Object.keys(existing).filter(k => !newKeys.has(k)).length;
     state.classSchedules = merged;
     saveClassSchedules(false);
     renderClassScheduleStatusBadge();
@@ -19088,10 +19131,22 @@ function extractClassNameFromHeaderLines(topRows) {
         ...(typeof getAllSchoolClasses === "function" ? getAllSchoolClasses() : [])
     ])).filter(Boolean).sort((a, b) => b.length - a.length);
 
+    // 1. FIRST match full stream-qualified class codes (e.g. S1X理, S1X商, S2X理, S2X商, S3C商, S3C文, 3C文)
+    // so S1X理 and S1X商 are NOT truncated to S1X!
     for (const r of topRows) {
         const lineText = r.items.map(i => i.str).join("").replace(/\s+/g, "");
         if (!lineText) continue;
-        // 1. Exact/substring match against known school classes (longest first)
+        const cleaned = lineText.replace(/安顺三民独立中学|课程表|课表|班级课表|班级|[\(（]\d+节.*?[\)）]/g, "");
+        const streamMatch = cleaned.match(/([JS][1-3][A-Z][\u4e00-\u9fa5]{1,2}|[1-3][A-Z][\u4e00-\u9fa5]{1,2})/i);
+        if (streamMatch) {
+            return normalizeStreamDisplayClassName(streamMatch[1]);
+        }
+    }
+
+    // 2. Exact/substring match against known school classes (longest first)
+    for (const r of topRows) {
+        const lineText = r.items.map(i => i.str).join("").replace(/\s+/g, "");
+        if (!lineText) continue;
         for (const kc of knownClasses) {
             const normKc = normalizeClassKeyForMatch(kc);
             if (normKc && normalizeClassKeyForMatch(lineText).includes(normKc)) {
@@ -19100,12 +19155,12 @@ function extractClassNameFromHeaderLines(topRows) {
         }
     }
 
-    // 2. Regex fallback for standard Malaysian independent school class codes (e.g. J1S, S2S餐, J3R, S3C文)
+    // 3. Regex fallback for standard class codes without stream suffix (e.g. J1S, S1X, 高一理)
     for (const r of topRows) {
         const lineText = r.items.map(i => i.str).join("").replace(/\s+/g, "");
         const cleaned = lineText.replace(/安顺三民独立中学|课程表|课表|班级课表|班级|[\(（]\d+节.*?[\)）]/g, "");
         const m = cleaned.match(/([JS][1-3][A-Z\u4e00-\u9fa5]{1,3}|(?:初|高)[一二三][A-Z\u4e00-\u9fa5]{1,3})/i);
-        if (m) return m[1].trim();
+        if (m) return normalizeStreamDisplayClassName(m[1]);
     }
     return null;
 }
@@ -19333,8 +19388,11 @@ window.handleClassScheduleUpload = async function(e) {
             const match = findHomeroomMatchForClass(clsName);
             const hasHr = Boolean(match.teacherName);
             if (hasHr) linkedCount++; else unlinkedCount++;
-            const isOverwrite = Boolean(existing[match.matchedClass || clsName]);
-            let statusNote = hasHr ? "✅ 已连结班主任" : "⚠️ 未找到班主任";
+            const displayKey = match.isStreamVariant ? normalizeStreamDisplayClassName(clsName) : (match.matchedClass || clsName);
+            const isOverwrite = Boolean(existing[displayKey]);
+            let statusNote = hasHr
+                ? (match.isStreamVariant ? `✅ 已连结 (${match.matchedClass}分流)` : "✅ 已连结班主任")
+                : "⚠️ 未找到班主任";
             let highlight = "";
 
             if (!hasHr) {
@@ -19352,8 +19410,8 @@ window.handleClassScheduleUpload = async function(e) {
                 _highlight: highlight,
                 cells: [
                     idx + 1,
-                    match.matchedClass || clsName,
-                    hasHr ? match.teacherName : "— 未关联 —",
+                    displayKey,
+                    hasHr ? (match.isStreamVariant ? `${match.teacherName} (${match.matchedClass})` : match.teacherName) : "— 未关联 —",
                     clsObj.weeklyPeriods,
                     isOverwrite ? "覆盖旧班课表" : "新增班课表",
                     statusNote
@@ -19440,8 +19498,8 @@ window.renderTeacherPortalClassTimetable = function(selectedClass) {
         }
     }
 
-    const clsData = findClassScheduleForClass(activeClass);
-    if (!clsData || !clsData.schedule) {
+    const matchedSchedules = findAllClassSchedulesForHomeroomClass(activeClass);
+    if (matchedSchedules.length === 0) {
         container.innerHTML = `
             <div style="text-align:center; padding:32px 16px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; color:#475569;">
                 <div style="font-size:32px; margin-bottom:8px;">🏫</div>
@@ -19455,55 +19513,70 @@ window.renderTeacherPortalClassTimetable = function(selectedClass) {
     const esc = (s) => String(s == null ? "" : s)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-    const rowsHtml = PERIOD_DEFS.map(p => {
-        const isRecess = (p.key === "初中下课" || p.key === "高中下课");
-        const cellsHtml = [1, 2, 3, 4, 5].map(d => {
-            if (isRecess) {
-                return `<td style="text-align:center; color:#94a3b8; font-size:12px; background:#f8fafc;">下课 / Recess</td>`;
-            }
-            const cell = clsData.schedule[d]?.[p.key];
-            if (!cell || (!cell.subject && !cell.rawText)) {
-                return `<td style="text-align:center; color:#cbd5e1;">—</td>`;
-            }
-            const subj = esc(cell.subject || cell.rawText);
-            const tchr = cell.teacherName ? `<div style="font-size:11.5px; color:#0f766e; margin-top:2px;">${esc(cell.teacherName)}</div>` : "";
-            return `<td style="text-align:center; vertical-align:middle;"><div style="font-weight:700; color:#1e293b;">${subj}</div>${tchr}</td>`;
+    const isSplitStream = matchedSchedules.length > 1;
+    const headerBanner = isSplitStream
+        ? `<div style="background:#f0fdfa; border:1px solid #99f6e4; color:#0f766e; padding:10px 14px; border-radius:10px; margin-bottom:14px; font-size:13px; font-weight:700;">
+            📌 检测到 ${esc(activeClass)} 为分流班级，以下直接呈现全部 ${matchedSchedules.length} 份课表（${matchedSchedules.map(m => esc(m.key)).join("、")}） | Showing all ${matchedSchedules.length} stream timetables for ${esc(activeClass)}.
+           </div>`
+        : "";
+
+    const tablesHtml = matchedSchedules.map(({ key: clsKey, data: clsData }, sIdx) => {
+        const rowsHtml = PERIOD_DEFS.map(p => {
+            const isRecess = (p.key === "初中下课" || p.key === "高中下课");
+            const cellsHtml = [1, 2, 3, 4, 5].map(d => {
+                if (isRecess) {
+                    return `<td style="text-align:center; color:#94a3b8; font-size:12px; background:#f8fafc;">下课 / Recess</td>`;
+                }
+                const cell = clsData.schedule?.[d]?.[p.key];
+                if (!cell || (!cell.subject && !cell.rawText)) {
+                    return `<td style="text-align:center; color:#cbd5e1;">—</td>`;
+                }
+                const subj = esc(cell.subject || cell.rawText);
+                const tchr = cell.teacherName ? `<div style="font-size:11.5px; color:#0f766e; margin-top:2px;">${esc(cell.teacherName)}</div>` : "";
+                return `<td style="text-align:center; vertical-align:middle;"><div style="font-weight:700; color:#1e293b;">${subj}</div>${tchr}</td>`;
+            }).join("");
+
+            return `
+                <tr>
+                    <td style="font-weight:700; white-space:nowrap; background:#f8fafc;">
+                        ${esc(getBilingualPeriodLabel(p.key, p.label))}
+                        <div style="font-size:11px; color:#64748b; font-weight:400;">${esc(p.time || "")}</div>
+                    </td>
+                    ${cellsHtml}
+                </tr>
+            `;
         }).join("");
 
         return `
-            <tr>
-                <td style="font-weight:700; white-space:nowrap; background:#f8fafc;">
-                    ${esc(getBilingualPeriodLabel(p.key, p.label))}
-                    <div style="font-size:11px; color:#64748b; font-weight:400;">${esc(p.time || "")}</div>
-                </td>
-                ${cellsHtml}
-            </tr>
+            <div style="${sIdx > 0 ? "margin-top:24px; padding-top:18px; border-top:2px dashed #cbd5e1;" : ""}">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                    <div style="font-size:15px; font-weight:800; color:#0f766e;">
+                        🏫 ${isSplitStream ? `课表 ${sIdx + 1} / Timetable ${sIdx + 1}：` : "班级 / Class："}${esc(clsKey)}
+                        ${isSplitStream && normalizeClassKeyForMatch(clsKey) !== normalizeClassKeyForMatch(activeClass) ? ` <span style="font-size:12.5px; color:#64748b; font-weight:600;">(归属 ${esc(activeClass)})</span>` : ""}
+                        &nbsp;|&nbsp; 班主任 / Form Teacher：${esc(teacherName)}
+                    </div>
+                    <span class="badge badge-success" style="font-size:12px;">已核对关联 · 共 ${countClassSchedulePeriods(clsData.schedule)} 节</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table" style="width:100%; border:1px solid #cbd5e1;">
+                        <thead>
+                            <tr>
+                                <th style="min-width:130px;">节次 / Period</th>
+                                <th style="text-align:center;">星期一 / Mon</th>
+                                <th style="text-align:center;">星期二 / Tue</th>
+                                <th style="text-align:center;">星期三 / Wed</th>
+                                <th style="text-align:center;">星期四 / Thu</th>
+                                <th style="text-align:center;">星期五 / Fri</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            </div>
         `;
     }).join("");
 
-    container.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-            <div style="font-size:15px; font-weight:800; color:#0f766e;">
-                🏫 班级 / Class：${esc(activeClass)} &nbsp;|&nbsp; 班主任 / Form Teacher：${esc(teacherName)}
-            </div>
-            <span class="badge badge-success" style="font-size:12px;">已核对关联 · 共 ${countClassSchedulePeriods(clsData.schedule)} 节</span>
-        </div>
-        <div class="table-responsive">
-            <table class="data-table" style="width:100%; border:1px solid #cbd5e1;">
-                <thead>
-                    <tr>
-                        <th style="min-width:130px;">节次 / Period</th>
-                        <th style="text-align:center;">星期一 / Mon</th>
-                        <th style="text-align:center;">星期二 / Tue</th>
-                        <th style="text-align:center;">星期三 / Wed</th>
-                        <th style="text-align:center;">星期四 / Thu</th>
-                        <th style="text-align:center;">星期五 / Fri</th>
-                    </tr>
-                </thead>
-                <tbody>${rowsHtml}</tbody>
-            </table>
-        </div>
-    `;
+    container.innerHTML = headerBanner + tablesHtml;
 };
 
 window.renderTeacherPortalAll = function(keepCurrentDraft) {

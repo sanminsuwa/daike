@@ -20059,6 +20059,12 @@ window.submitTeacherLeaveApplication = async function() {
 };
 
 window.withdrawMyLeaveApplication = function(appId) {
+    // Only Academic Affairs Admin is allowed to cancel or delete leave applications
+    const isAdmin = Boolean(window.currentUserSession && window.currentUserSession.loggedIn && window.currentUserSession.role === "admin");
+    if (!isAdmin) {
+        alert("🚫 无权限操作！\n撤销或删除请假申请仅限教务处管理员执行，请联系教务处处理。\n\nPermission Denied!\nOnly Academic Affairs Admin can cancel or delete leave applications.");
+        return;
+    }
     if (!Array.isArray(state.leaveApplications)) return;
     const app = state.leaveApplications.find(a => a.id === appId);
     if (!app) return;
@@ -20364,7 +20370,7 @@ window.renderTeacherPortalHistory = function() {
                         <span class="text-muted text-sm">${app.leaveScope === "partial" ? "部分节次请假 / Partial Leave" : "全天请假 / Full Day Leave"}</span>
                     </div>
                     ${effectiveStatus === "pending"
-                        ? `<button type="button" class="btn btn-outline-danger btn-sm" onclick="withdrawMyLeaveApplication('${app.id}')">🗑️ 撤回申请 / Withdraw</button>`
+                        ? `<span style="font-size:11.5px; color:#64748b; font-weight:600;">如需撤销或删除请假，请联系教务处 / Contact Academic Affairs to cancel</span>`
                         : ""}
                 </div>
                 <div style="margin-top:8px; font-size:13.5px; color:#334155;">

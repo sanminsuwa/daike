@@ -17660,7 +17660,8 @@ function hasMeaningfulLocalData() {
         (Array.isArray(state.leaveApplications) && state.leaveApplications.length > 0) ||
         (state.teacherPasswords && Object.keys(state.teacherPasswords).length > 0) ||
         (state.teacherLimits && Object.keys(state.teacherLimits).length > 0) ||
-        (state.teacherEmails && Object.keys(state.teacherEmails).length > 0)
+        (state.teacherEmails && Object.keys(state.teacherEmails).length > 0) ||
+        (state.classSchedules && Object.keys(state.classSchedules).length > 0)
     );
 }
 
@@ -17675,6 +17676,7 @@ function hasMeaningfulAdminData() {
         (state.teacherLimits && Object.keys(state.teacherLimits).length > 0) ||
         (state.teacherNoSub && Object.keys(state.teacherNoSub).length > 0) ||
         (state.teacherEmployment && Object.keys(state.teacherEmployment).length > 0) ||
+        (state.classSchedules && Object.keys(state.classSchedules).length > 0) ||
         (lastLocalAdminWriteTimestamp > 0)
     );
 }
@@ -17748,6 +17750,19 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
             }
             try { localStorage.setItem(STORAGE_KEY_TEACHER_PASSWORDS, JSON.stringify(state.teacherPasswords)); } catch (e) {}
             idbSaveKey(STORAGE_KEY_TEACHER_PASSWORDS, state.teacherPasswords);
+        }
+
+        // 3b. Always pull classSchedules when local is empty or server is newer, so Form Teachers see timetables on all devices
+        if (serverData.classSchedules && typeof serverData.classSchedules === "object") {
+            const recentlyEditedClsSched = (Date.now() - (lastLocalClassScheduleWriteAt || 0)) < 10000;
+            const serverClsKeys = Object.keys(serverData.classSchedules);
+            const localClsKeys = Object.keys(state.classSchedules || {});
+            const srvAdminTs = serverData.adminUpdatedAt || serverData.updatedAt || 0;
+            if (!recentlyEditedClsSched && serverClsKeys.length > 0 && (localClsKeys.length === 0 || srvAdminTs >= lastLocalAdminWriteTimestamp)) {
+                state.classSchedules = serverData.classSchedules;
+                try { localStorage.setItem(STORAGE_KEY_CLASS_SCHEDULES, JSON.stringify(state.classSchedules)); } catch (e) {}
+                idbSaveKey(STORAGE_KEY_CLASS_SCHEDULES, state.classSchedules);
+            }
         }
 
         // 4. Apply Admin data with ID-level Additive Union Merge (never loses records across index.html updates or multi-device edits!)
@@ -19096,15 +19111,18 @@ function normalizeStreamDisplayClassName(rawClassName) {
     return s;
 }
 
-function findAllClassSchedulesForHomeroomClass(hrClassName) {
+function findAllClassSchedulesForHomeroomClass(hrClassName, teacherNameOpt) {
     const map = state.classSchedules || {};
     const normHr = normalizeClassKeyForMatch(hrClassName);
     const results = [];
     Object.keys(map).sort((a, b) => a.localeCompare(b, "zh-Hans-CN")).forEach(k => {
+        const entry = map[k];
         const normK = normalizeClassKeyForMatch(k);
         const baseK = getBaseClassForStream(k);
-        if (normK === normHr || baseK === normHr) {
-            results.push({ key: k, data: map[k] });
+        const entryBase = entry && entry.baseClass ? normalizeClassKeyForMatch(entry.baseClass) : "";
+        const matchByTeacher = Boolean(teacherNameOpt && entry && entry.homeroomTeacher && entry.homeroomTeacher === teacherNameOpt && (!entryBase || entryBase === normHr));
+        if (normK === normHr || baseK === normHr || entryBase === normHr || matchByTeacher) {
+            results.push({ key: k, data: entry });
         }
     });
     return results;
@@ -19198,13 +19216,13 @@ function extractClassNameFromHeaderLines(topRows) {
         ...(typeof getAllSchoolClasses === "function" ? getAllSchoolClasses() : [])
     ])).filter(Boolean).sort((a, b) => b.length - a.length);
 
-    // 1. FIRST match full stream-qualified class codes (e.g. S1X理, S1X商, S2X理, S2X商, S3C商, S3C文, 3C文)
-    // so S1X理 and S1X商 are NOT truncated to S1X!
+    // 1. FIRST match full stream-qualified class codes (e.g. S1X理, S1X商, S2X理, S2X商, S3C商, S3C文, 3C文, S2S餐)
+    // Only allow known stream suffixes so teacher names like "J3X刘怡君" or "J3X班主任" are NOT grabbed!
     for (const r of topRows) {
         const lineText = r.items.map(i => i.str).join("").replace(/\s+/g, "");
         if (!lineText) continue;
-        const cleaned = lineText.replace(/安顺三民独立中学|课程表|课表|班级课表|班级|[\(（]\d+节.*?[\)）]/g, "");
-        const streamMatch = cleaned.match(/([JS][1-3][A-Z][\u4e00-\u9fa5]{1,2}|[1-3][A-Z][\u4e00-\u9fa5]{1,2})/i);
+        const cleaned = lineText.replace(/安顺三民独立中学|课程表|课表|班级课表|班主任|班级|[\(（]\d+节.*?[\)）]/g, "");
+        const streamMatch = cleaned.match(/([JS][1-3][A-Z][理商文餐美汽电艺科]|[1-3][A-Z][理商文餐美汽电艺科])/i);
         if (streamMatch) {
             return normalizeStreamDisplayClassName(streamMatch[1]);
         }
@@ -19593,7 +19611,7 @@ window.renderTeacherPortalClassTimetable = function(selectedClass) {
         }
     }
 
-    const matchedSchedules = findAllClassSchedulesForHomeroomClass(activeClass);
+    const matchedSchedules = findAllClassSchedulesForHomeroomClass(activeClass, teacherName);
     if (matchedSchedules.length === 0) {
         container.innerHTML = `
             <div style="text-align:center; padding:32px 16px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; color:#475569;">

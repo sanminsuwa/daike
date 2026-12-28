@@ -4253,7 +4253,7 @@ body {
                         <p class="text-muted text-sm" style="margin:2px 0 0 0;">老师在手机/平板提交的请假申请会实时汇总于此。点击「⚡ 一键载入并安排代课」即可自动勾选该老师请假节次并转入智能派代课！</p>
                     </div>
                     <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                        <select id="adminLeaveFilterStatus" class="form-select form-input-sm" style="width:150px;" onchange="renderAdminLeaveApprovalTab()">
+                        <select id="adminLeaveFilterStatus" class="form-select form-input-sm" style="width:185px;" onchange="renderAdminLeaveApprovalTab()">
                             <option value="all">全部状态</option>
                             <option value="pending" selected>⏳ 待处理申请</option>
                             <option value="dispatched">✅ 已批准并派代</option>
@@ -5763,6 +5763,9 @@ function saveLeaveApplications() {
     idbSaveKey(STORAGE_KEY_LEAVE_APPLICATIONS, state.leaveApplications);
     if (typeof updateAdminPendingLeaveBadges === "function") {
         updateAdminPendingLeaveBadges();
+    }
+    if (!window._suppressLanPush && typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleFastLeaveChannelPush === "function") {
+        window.scheduleFastLeaveChannelPush();
     }
 }
 
@@ -17434,6 +17437,8 @@ const STORAGE_KEY_DELETED_ADMIN_ITEMS = "school_sub_deleted_admin_ids_v1";
 const CLOUD_DB_FILENAME = "cloud_shared_data.json";
 const ZERO_CONFIG_CLOUD_KEY = "school_sub_frankyheng85_heng_cloud_v1";
 const ZERO_CONFIG_CLOUD_URL = `https://textdb.dev/api/data/${ZERO_CONFIG_CLOUD_KEY}`;
+const ZERO_CONFIG_LEAVE_APPS_KEY = "school_sub_frankyheng85_heng_leave_apps_fast_v1";
+const ZERO_CONFIG_LEAVE_APPS_URL = `https://textdb.dev/api/data/${ZERO_CONFIG_LEAVE_APPS_KEY}`;
 
 let cloudSyncTimer = null;
 let cloudPollInterval = null;
@@ -17913,13 +17918,14 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
             }
         }
 
-        // Auto-sync leave application status with actual dispatched records
+        // Auto-sync leave application status with actual dispatched records ONLY if the record was created AFTER/AT the leave application!
         if (Array.isArray(state.leaveApplications) && Array.isArray(state.records)) {
             state.leaveApplications.forEach(app => {
-                if (app.status === "pending") {
-                    const hasRec = state.records.some(r => r.date === app.date && r.absentTeacher === app.teacher);
-                    const hasLeaveEv = (state.leaveEvents || []).some(e => e.date === app.date && e.teacher === app.teacher);
-                    if (hasRec || hasLeaveEv) {
+                if (app && app.status === "pending") {
+                    const appCreatedTs = app.createdAt || 0;
+                    const hasNewerRec = state.records.some(r => r && r.date === app.date && r.absentTeacher === app.teacher && (r.timestamp || 0) >= appCreatedTs);
+                    const hasNewerLeaveEv = (state.leaveEvents || []).some(e => e && e.date === app.date && e.teacher === app.teacher && (e.timestamp || 0) >= appCreatedTs);
+                    if (hasNewerRec || hasNewerLeaveEv) {
                         app.status = "dispatched";
                     }
                 }
@@ -17979,94 +17985,336 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
 
 const CLOUD_CHUNK_MAX_CHARS = 85000; // 85KB per shard, auto-scales across unlimited shards for 100+ teachers over 1-3+ years
 
-async function readChunkedCloudString(baseUrl) {
-    const res = await fetch(`${baseUrl}?t=${Date.now()}`, { cache: "no-store" });
-    if (!res.ok) return null;
-    const rawText = (await res.text()).trim();
-    if (!rawText) return null;
-
-    if (rawText.startsWith("{")) {
-        const parsed = JSON.parse(rawText);
-        if (parsed && parsed.__chunked && parsed.totalParts > 1) {
-            const partPromises = [];
-            for (let i = 1; i < parsed.totalParts; i++) {
-                partPromises.push(
-                    fetch(`${baseUrl}_part_${i}?t=${Date.now()}`, { cache: "no-store" })
-                        .then(async r => (r.ok ? (await r.text()).trim() : null))
-                        .catch(() => null)
-                );
+async function fetchCloudWithRetry(url, options, maxRetries) {
+    const retries = typeof maxRetries === "number" ? maxRetries : 2;
+    let lastErr = null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+        try {
+            const res = await fetch(url, options);
+            if (res.ok || res.status === 404) {
+                return res;
             }
-            const restParts = await Promise.all(partPromises);
-            if (restParts.some(p => !p)) {
-                console.warn("Incomplete cloud shard read; skipping merge to prevent partial data.");
-                return null;
+            // Retry on 429 rate-limit or 5xx transient server errors
+            if ((res.status === 429 || res.status >= 500) && attempt < retries) {
+                await new Promise(r => setTimeout(r, 400 * (attempt + 1) + Math.floor(Math.random() * 300)));
+                continue;
             }
-            return (parsed.part0 || "") + restParts.join("");
+            return res;
+        } catch (err) {
+            lastErr = err;
+            if (attempt < retries) {
+                await new Promise(r => setTimeout(r, 400 * (attempt + 1) + Math.floor(Math.random() * 300)));
+                continue;
+            }
         }
-        return rawText;
     }
-    return rawText;
+    if (lastErr) throw lastErr;
+    return null;
+}
+
+async function readChunkedCloudStringWithStatus(baseUrl) {
+    try {
+        const res = await fetchCloudWithRetry(`${baseUrl}?t=${Date.now()}`, { cache: "no-store" }, 2);
+        if (!res) return { status: "error", text: null };
+        if (res.status === 404) return { status: "empty", text: "" };
+        if (!res.ok) return { status: "error", text: null };
+
+        const rawText = (await res.text()).trim();
+        if (!rawText) return { status: "empty", text: "" };
+
+        if (rawText.startsWith("{")) {
+            const parsed = JSON.parse(rawText);
+            if (parsed && parsed.__chunked && parsed.totalParts > 1) {
+                const restParts = [];
+                for (let i = 1; i < parsed.totalParts; i++) {
+                    const pr = await fetchCloudWithRetry(`${baseUrl}_part_${i}?t=${Date.now()}`, { cache: "no-store" }, 2).catch(() => null);
+                    if (!pr || !pr.ok) {
+                        console.warn(`Incomplete cloud shard read on part ${i}; aborting to prevent partial data.`);
+                        return { status: "error", text: null };
+                    }
+                    const pt = (await pr.text()).trim();
+                    if (!pt) return { status: "error", text: null };
+                    restParts.push(pt);
+                }
+                return { status: "ok", text: (parsed.part0 || "") + restParts.join("") };
+            }
+            return { status: "ok", text: rawText };
+        }
+        return { status: "ok", text: rawText };
+    } catch (e) {
+        console.warn("readChunkedCloudStringWithStatus error:", e);
+        return { status: "error", text: null };
+    }
+}
+
+async function readChunkedCloudString(baseUrl) {
+    const res = await readChunkedCloudStringWithStatus(baseUrl);
+    return res.status === "ok" ? res.text : null;
 }
 
 async function writeChunkedCloudString(baseUrl, b64Body) {
-    if (b64Body.length <= CLOUD_CHUNK_MAX_CHARS) {
-        const res = await fetch(baseUrl, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain" },
-            body: b64Body
-        });
-        return res.ok;
-    }
-
-    // Automatically shard across multiple cloud buckets when annual data grows past 85KB (supports 2MB+ / 100+ teachers full year)
-    const chunks = [];
-    for (let offset = 0; offset < b64Body.length; offset += CLOUD_CHUNK_MAX_CHARS) {
-        chunks.push(b64Body.slice(offset, offset + CLOUD_CHUNK_MAX_CHARS));
-    }
-
-    const partWrites = [];
-    for (let i = 1; i < chunks.length; i++) {
-        partWrites.push(
-            fetch(`${baseUrl}_part_${i}`, {
+    try {
+        if (b64Body.length <= CLOUD_CHUNK_MAX_CHARS) {
+            const res = await fetchCloudWithRetry(baseUrl, {
                 method: "POST",
                 headers: { "Content-Type": "text/plain" },
-                body: chunks[i]
-            }).catch(() => ({ ok: false }))
-        );
-    }
-    const partResults = await Promise.all(partWrites);
-    if (partResults.some(r => !r || !r.ok)) {
-        console.warn("Cloud shard write failed; aborting manifest update to keep cloud consistent.");
+                body: b64Body
+            }, 2);
+            return Boolean(res && res.ok);
+        }
+
+        // Write shards in small pairs with retry so textdb.dev never rate-limits 5+ shard uploads
+        const chunks = [];
+        for (let offset = 0; offset < b64Body.length; offset += CLOUD_CHUNK_MAX_CHARS) {
+            chunks.push(b64Body.slice(offset, offset + CLOUD_CHUNK_MAX_CHARS));
+        }
+
+        for (let i = 1; i < chunks.length; i += 2) {
+            const batch = [];
+            for (let j = i; j < Math.min(i + 2, chunks.length); j++) {
+                batch.push(
+                    fetchCloudWithRetry(`${baseUrl}_part_${j}`, {
+                        method: "POST",
+                        headers: { "Content-Type": "text/plain" },
+                        body: chunks[j]
+                    }, 2).catch(() => ({ ok: false }))
+                );
+            }
+            const results = await Promise.all(batch);
+            if (results.some(r => !r || !r.ok)) {
+                console.warn("Cloud shard write failed; aborting manifest update to keep cloud consistent.");
+                return false;
+            }
+        }
+
+        const manifestJson = JSON.stringify({
+            __chunked: true,
+            totalParts: chunks.length,
+            part0: chunks[0],
+            updatedAt: Date.now()
+        });
+        const res = await fetchCloudWithRetry(baseUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: manifestJson
+        }, 2);
+        return Boolean(res && res.ok);
+    } catch (e) {
         return false;
     }
+}
 
-    const manifestJson = JSON.stringify({
-        __chunked: true,
-        totalParts: chunks.length,
-        part0: chunks[0],
-        updatedAt: Date.now()
-    });
-    const res = await fetch(baseUrl, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain" },
-        body: manifestJson
-    });
-    return res.ok;
+async function fetchZeroConfigCloudStateWithStatus() {
+    try {
+        const readRes = await readChunkedCloudStringWithStatus(ZERO_CONFIG_CLOUD_URL);
+        if (readRes.status === "empty") return { status: "empty", data: null };
+        if (readRes.status !== "ok" || !readRes.text) return { status: "error", data: null };
+        const rawText = readRes.text;
+        const parsed = rawText.startsWith("{") ? JSON.parse(rawText) : JSON.parse(base64ToUtf8(rawText));
+        return { status: "ok", data: parsed };
+    } catch (e) {
+        console.warn("fetchZeroConfigCloudStateWithStatus parse error:", e);
+        return { status: "error", data: null };
+    }
 }
 
 async function fetchZeroConfigCloudState() {
+    const res = await fetchZeroConfigCloudStateWithStatus();
+    return res.status === "ok" ? res.data : null;
+}
+
+// ============================================================================
+// DEDICATED FAST-LANE CLOUD CHANNEL FOR TEACHER LEAVE APPLICATIONS (~2-15 KB)
+// Single-request atomic Read-Merge-Write so teacher leave submissions NEVER fail
+// due to 394KB 5-shard timetable uploads and NEVER get overwritten by other clients!
+// ============================================================================
+let fastLeaveSyncInProgress = false;
+let fastLeavePushPending = false;
+let fastLeavePushTimer = null;
+
+async function fetchFastLeaveChannelWithStatus() {
     try {
-        const rawText = await readChunkedCloudString(ZERO_CONFIG_CLOUD_URL);
-        if (!rawText) return null;
-        if (rawText.startsWith("{")) {
-            return JSON.parse(rawText);
-        }
-        const jsonStr = base64ToUtf8(rawText);
-        return JSON.parse(jsonStr);
+        const readRes = await readChunkedCloudStringWithStatus(ZERO_CONFIG_LEAVE_APPS_URL);
+        if (readRes.status === "empty") return { status: "empty", data: null };
+        if (readRes.status !== "ok" || !readRes.text) return { status: "error", data: null };
+        const rawText = readRes.text;
+        const parsed = rawText.startsWith("{") ? JSON.parse(rawText) : JSON.parse(base64ToUtf8(rawText));
+        return { status: "ok", data: parsed };
     } catch (e) {
-        return null;
+        return { status: "error", data: null };
     }
 }
+
+function mergeLeaveAppsFromFastChannel(remoteData, allowAlert) {
+    if (!remoteData || typeof remoteData !== "object") {
+        return { changedLocal: false, hasLocalNotOnRemote: false };
+    }
+
+    const localDel = getDeletedLeaveAppIds();
+    const remoteDel = Array.isArray(remoteData.deletedAppIds) ? remoteData.deletedAppIds : [];
+    const deletedSet = new Set([...localDel, ...remoteDel]);
+    if (deletedSet.size !== localDel.length) {
+        saveDeletedLeaveAppIds(Array.from(deletedSet));
+    }
+
+    const localApps = Array.isArray(state.leaveApplications) ? state.leaveApplications : [];
+    const remoteApps = Array.isArray(remoteData.leaveApplications) ? remoteData.leaveApplications : [];
+
+    const prevPendingIds = new Set(
+        localApps.filter(a => a && a.status === "pending" && a.id).map(a => a.id)
+    );
+
+    const remoteMap = {};
+    remoteApps.forEach(app => {
+        if (!app || !app.id || deletedSet.has(app.id)) return;
+        remoteMap[app.id] = app;
+    });
+
+    const mergedMap = { ...remoteMap };
+    let hasLocalNotOnRemote = false;
+    let changedLocal = false;
+
+    // Check if remote has new or newer items compared to local
+    const localMap = {};
+    localApps.forEach(app => {
+        if (!app || !app.id) return;
+        if (deletedSet.has(app.id)) {
+            changedLocal = true;
+            return;
+        }
+        localMap[app.id] = app;
+        if (!mergedMap[app.id]) {
+            mergedMap[app.id] = app;
+            hasLocalNotOnRemote = true;
+        } else {
+            const localTs = app.updatedAt || app.createdAt || 0;
+            const remoteTs = mergedMap[app.id].updatedAt || mergedMap[app.id].createdAt || 0;
+            if (localTs > remoteTs) {
+                mergedMap[app.id] = app;
+                hasLocalNotOnRemote = true;
+            } else if (remoteTs > localTs || app.status !== mergedMap[app.id].status) {
+                changedLocal = true;
+            }
+        }
+    });
+
+    Object.keys(remoteMap).forEach(id => {
+        if (!localMap[id]) changedLocal = true;
+    });
+
+    // Also check if local has tombstones that still exist in remoteApps
+    if (remoteApps.some(a => a && a.id && deletedSet.has(a.id))) {
+        hasLocalNotOnRemote = true;
+    }
+
+    const mergedList = Object.values(mergedMap).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    // Only auto-mark pending -> dispatched if an actual record/leaveEvent was created AFTER/AT app.createdAt
+    if (Array.isArray(state.records)) {
+        mergedList.forEach(app => {
+            if (app && app.status === "pending") {
+                const appCreatedTs = app.createdAt || 0;
+                const hasNewerRec = state.records.some(r => r && r.date === app.date && r.absentTeacher === app.teacher && (r.timestamp || 0) >= appCreatedTs);
+                const hasNewerLeaveEv = (state.leaveEvents || []).some(e => e && e.date === app.date && e.teacher === app.teacher && (e.timestamp || 0) >= appCreatedTs);
+                if (hasNewerRec || hasNewerLeaveEv) {
+                    app.status = "dispatched";
+                    app.updatedAt = Math.max(app.updatedAt || 0, Date.now());
+                    hasLocalNotOnRemote = true;
+                    changedLocal = true;
+                }
+            }
+        });
+    }
+
+    state.leaveApplications = mergedList;
+    try { localStorage.setItem(STORAGE_KEY_LEAVE_APPLICATIONS, JSON.stringify(state.leaveApplications)); } catch (e) {}
+    idbSaveKey(STORAGE_KEY_LEAVE_APPLICATIONS, state.leaveApplications);
+
+    if (allowAlert && cloudInitialPullCompleted && typeof detectAndAlertNewLeaveApplications === "function") {
+        detectAndAlertNewLeaveApplications(state.leaveApplications, prevPendingIds);
+    }
+
+    if (changedLocal) {
+        if (typeof updateAdminPendingLeaveBadges === "function") updateAdminPendingLeaveBadges();
+        if (typeof renderAdminLeaveApprovalTab === "function") renderAdminLeaveApprovalTab();
+        if (typeof renderTeacherPortalHistory === "function") renderTeacherPortalHistory();
+    }
+
+    return { changedLocal, hasLocalNotOnRemote };
+}
+
+window.pushLeaveAppsFastChannel = async function(silent) {
+    if (fastLeaveSyncInProgress) {
+        fastLeavePushPending = true;
+        return false;
+    }
+    fastLeaveSyncInProgress = true;
+    fastLeavePushPending = false;
+
+    try {
+        const fastRes = await fetchFastLeaveChannelWithStatus();
+        // CRITICAL: Never overwrite the fast channel if reading existing remote applications failed!
+        if (fastRes.status === "error") {
+            console.warn("Fast leave channel read failed; aborting write to prevent overwriting other teachers' leaves.");
+            return false;
+        }
+        if (fastRes.status === "ok" && fastRes.data) {
+            mergeLeaveAppsFromFastChannel(fastRes.data, false);
+        }
+
+        const payload = {
+            hasLeaveData: true,
+            updatedAt: Date.now(),
+            leaveApplications: Array.isArray(state.leaveApplications) ? state.leaveApplications : [],
+            deletedAppIds: getDeletedLeaveAppIds()
+        };
+        const b64Body = utf8ToBase64(JSON.stringify(payload));
+        const ok = await writeChunkedCloudString(ZERO_CONFIG_LEAVE_APPS_URL, b64Body);
+        if (ok) {
+            setCloudStatusBadge(true, true);
+        }
+        return ok;
+    } catch (e) {
+        return false;
+    } finally {
+        fastLeaveSyncInProgress = false;
+        if (fastLeavePushPending) {
+            fastLeavePushPending = false;
+            setTimeout(() => { window.pushLeaveAppsFastChannel(true); }, 200);
+        }
+    }
+};
+
+window.scheduleFastLeaveChannelPush = function() {
+    if (fastLeavePushTimer) clearTimeout(fastLeavePushTimer);
+    fastLeavePushTimer = setTimeout(() => {
+        window.pushLeaveAppsFastChannel(true);
+    }, 200);
+};
+
+window.pullLeaveAppsFastChannel = async function(allowAlert) {
+    try {
+        const fastRes = await fetchFastLeaveChannelWithStatus();
+        if (fastRes.status === "ok" && fastRes.data) {
+            setCloudStatusBadge(true, true);
+            const { hasLocalNotOnRemote } = mergeLeaveAppsFromFastChannel(fastRes.data, allowAlert);
+            if (hasLocalNotOnRemote) {
+                await window.pushLeaveAppsFastChannel(true);
+            }
+            return true;
+        }
+        if (fastRes.status === "empty") {
+            setCloudStatusBadge(true, true);
+            if (Array.isArray(state.leaveApplications) && state.leaveApplications.length > 0) {
+                await window.pushLeaveAppsFastChannel(true);
+            }
+            return true;
+        }
+        return false;
+    } catch (e) {
+        return false;
+    }
+};
 
 async function pushStateToCloudServer(silent) {
     if (cloudSyncInProgress) {
@@ -18077,18 +18325,32 @@ async function pushStateToCloudServer(silent) {
     cloudPushPending = false;
 
     try {
-        // 1. Read-Before-Write Merge: pull latest from cloud first so we never overwrite another teacher's newly submitted leave application!
-        const existingCloud = await fetchZeroConfigCloudState();
-        if (existingCloud && existingCloud.hasData) {
-            mergeAndApplyCloudPayloadToLocal(existingCloud, true);
+        // 0. Pull fast-lane leave applications first so main cloud snapshot always includes every teacher's leave!
+        await window.pullLeaveAppsFastChannel(false);
+
+        // 1. Read-Before-Write Merge with STRICT ABORT-ON-READ-ERROR GUARD!
+        const cloudRes = await fetchZeroConfigCloudStateWithStatus();
+        if (cloudRes.status === "error") {
+            console.warn("Main cloud pre-write read failed; aborting push so existing cloud data is NEVER overwritten!");
+            setCloudStatusBadge(false, false);
+            if (!silent) {
+                showToast("⚠️ 云端连接繁忙，已启动防覆盖保护，稍后将自动重试同步");
+            }
+            return false;
+        }
+        if (cloudRes.status === "ok" && cloudRes.data && cloudRes.data.hasData) {
+            mergeAndApplyCloudPayloadToLocal(cloudRes.data, true);
         }
 
         const nowTs = Date.now();
         const payload = buildLanSyncPayload(nowTs);
         const b64Body = utf8ToBase64(JSON.stringify(payload));
 
-        // 2. Push to Zero-Config Auto-Sharded Cloud Channel (works automatically for 100+ teachers for a full year without any token!)
+        // 2. Push to Zero-Config Auto-Sharded Cloud Channel
         let ok = await writeChunkedCloudString(ZERO_CONFIG_CLOUD_URL, b64Body);
+
+        // Keep fast-lane leave channel aligned as well
+        await window.pushLeaveAppsFastChannel(true);
 
         // 3. Optional secondary backup to GitHub Repo if user also configured a GitHub Token
         const cfg = getCloudSyncConfig();
@@ -18160,21 +18422,30 @@ window.scheduleLanSyncPush = function() {
 
 async function pullStateFromCloudServer(isInitial, silent) {
     try {
-        const cloudData = await fetchZeroConfigCloudState();
-        if (cloudData && cloudData.hasData) {
+        // 1. Always pull fast-lane leave applications channel (~2-15KB single request, never blocked by 5-shard main DB!)
+        const fastOk = await window.pullLeaveAppsFastChannel(!isInitial);
+
+        // 2. Pull main 5-shard cloud state
+        const cloudRes = await fetchZeroConfigCloudStateWithStatus();
+        if (cloudRes.status === "ok" && cloudRes.data && cloudRes.data.hasData) {
             setCloudStatusBadge(true, true);
-            const hasUnpushedLocalApps = mergeAndApplyCloudPayloadToLocal(cloudData, silent);
-            if (isInitial && hasUnpushedLocalApps) {
-                await pushStateToCloudServer(true);
+            const hasUnpushedLocalApps = mergeAndApplyCloudPayloadToLocal(cloudRes.data, silent);
+            if (hasUnpushedLocalApps) {
+                await window.pushLeaveAppsFastChannel(true);
             }
             return true;
         }
 
-        // If Zero-Config Cloud is currently empty, seed it if this browser already has data!
-        setCloudStatusBadge(true, true);
-        if (hasMeaningfulLocalData()) {
-            await pushStateToCloudServer(true);
+        if (cloudRes.status === "empty") {
+            setCloudStatusBadge(true, true);
+            if (hasMeaningfulLocalData()) {
+                await pushStateToCloudServer(true);
+            }
+        } else if (!fastOk) {
+            setCloudStatusBadge(false, false);
+            return false;
         }
+
         if (!silent) {
             const pendingCnt = (state.leaveApplications || []).filter(a => a.status === "pending").length;
             showToast(`☁️ 已同步云端最新申请列表（当前共 ${(state.leaveApplications || []).length} 笔申请，${pendingCnt} 笔待处理）`);
@@ -18273,15 +18544,26 @@ window.copyTeacherCloudAutoLink = function() {
     }
 };
 
+let cloudPollTickCount = 0;
 function startCloudPollTimer() {
     if (cloudPollInterval) clearTimeout(cloudPollInterval);
     const scheduleNext = () => {
         const isAdminRole = window.currentUserSession && window.currentUserSession.loggedIn && window.currentUserSession.role === "admin";
-        const baseMs = isAdminRole ? 10000 : 25000;
-        const jitterMs = Math.floor(Math.random() * 5000);
+        const baseMs = isAdminRole ? 8000 : 22000;
+        const jitterMs = Math.floor(Math.random() * 2500);
         cloudPollInterval = setTimeout(async () => {
-            if (!document.hidden && !cloudSyncInProgress && !cloudSyncTimer && !hasPendingLocalAdminWrite) {
-                await pullStateFromCloudServer(false, true);
+            if (!document.hidden) {
+                cloudPollTickCount++;
+                // 1. Always pull lightweight fast-lane leave applications (~2-15KB), NEVER blocked by hasPendingLocalAdminWrite!
+                await window.pullLeaveAppsFastChannel(true);
+
+                // 2. Flush any stuck pending local admin write so polling never freezes
+                if (hasPendingLocalAdminWrite && !cloudSyncInProgress && !cloudSyncTimer) {
+                    await pushStateToCloudServer(true);
+                } else if (!cloudSyncInProgress && !cloudSyncTimer && (!isAdminRole || cloudPollTickCount % 3 === 0)) {
+                    // Pull main 5-shard schedule/records state every ~25s
+                    await pullStateFromCloudServer(false, true);
+                }
             }
             scheduleNext();
         }, baseMs + jitterMs);
@@ -18296,10 +18578,23 @@ window.initLanSyncEngine = async function() {
     await pullStateFromCloudServer(true, true);
     startCloudPollTimer();
 
-    window.addEventListener("focus", () => {
-        if (!cloudSyncInProgress && !cloudSyncTimer && !hasPendingLocalAdminWrite) {
-            pullStateFromCloudServer(false, true);
+    const triggerImmediateFastSync = () => {
+        if (!document.hidden) {
+            window.pullLeaveAppsFastChannel(true);
+            if (!cloudSyncInProgress && !cloudSyncTimer) {
+                if (hasPendingLocalAdminWrite) {
+                    pushStateToCloudServer(true);
+                } else {
+                    pullStateFromCloudServer(false, true);
+                }
+            }
         }
+    };
+
+    window.addEventListener("focus", triggerImmediateFastSync);
+    window.addEventListener("online", triggerImmediateFastSync);
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) triggerImmediateFastSync();
     });
 };
 
@@ -19996,8 +20291,9 @@ window.submitTeacherLeaveApplication = async function() {
 
     // Check if an existing pending application for same teacher & date exists; if so, update it
     const existingIdx = state.leaveApplications.findIndex(a => a.teacher === teacherName && a.date === dateStr && a.status === "pending");
+    const randSuffix = Math.random().toString(36).slice(2, 6);
     const appObj = {
-        id: existingIdx >= 0 ? state.leaveApplications[existingIdx].id : `lapp_${dateStr}_${teacherName}_${Date.now()}`,
+        id: existingIdx >= 0 ? state.leaveApplications[existingIdx].id : `lapp_${dateStr}_${teacherName}_${Date.now()}_${randSuffix}`,
         teacher: teacherName,
         date: dateStr,
         dayOfWeek: dow >= 1 && dow <= 5 ? dow : 1,
@@ -20026,35 +20322,68 @@ window.submitTeacherLeaveApplication = async function() {
         submitBtn.innerHTML = "⏳ 正在同步至教务处云端... / Syncing to Cloud...";
     }
 
+    const verifyAndHealOnCloud = async (targetId) => {
+        const deletedIds = getDeletedLeaveAppIds();
+        if (deletedIds.includes(targetId)) return true; // Admin explicitly deleted it
+        const vRes = await fetchFastLeaveChannelWithStatus();
+        if (vRes && vRes.status === "ok" && vRes.data) {
+            const existsRemote = Array.isArray(vRes.data.leaveApplications) &&
+                vRes.data.leaveApplications.some(a => a && a.id === targetId);
+            if (existsRemote) {
+                mergeLeaveAppsFromFastChannel(vRes.data, false);
+                return true;
+            }
+            // Late-arriving concurrent POST from another teacher overwrote our entry: merge & re-push!
+            mergeLeaveAppsFromFastChannel(vRes.data, false);
+        }
+        const pushedAgain = await window.pushLeaveAppsFastChannel(true);
+        if (!pushedAgain) return false;
+        const recheck = await fetchFastLeaveChannelWithStatus();
+        return Boolean(
+            recheck &&
+            recheck.status === "ok" &&
+            recheck.data &&
+            Array.isArray(recheck.data.leaveApplications) &&
+            recheck.data.leaveApplications.some(a => a && a.id === targetId)
+        );
+    };
+
     let cloudSynced = false;
     try {
+        window._suppressLanPush = true;
         saveLeaveApplications();
-        if (typeof pushStateToCloudServer === "function") {
-            for (let attempt = 0; attempt < 3; attempt++) {
-                const pushed = await pushStateToCloudServer(true);
+        window._suppressLanPush = false;
+
+        if (typeof window.pushLeaveAppsFastChannel === "function") {
+            // Up to 8 jittered Compare-And-Verify rounds to handle 10-20+ teachers clicking at the exact same millisecond
+            for (let attempt = 0; attempt < 8; attempt++) {
+                const pushed = await window.pushLeaveAppsFastChannel(true);
                 if (pushed) {
-                    // Post-write read-back verification so simultaneous submissions by multiple teachers never overwrite each other
-                    await new Promise(r => setTimeout(r, 250 + Math.floor(Math.random() * 350)));
-                    const verifyCloud = typeof fetchZeroConfigCloudState === "function" ? await fetchZeroConfigCloudState() : null;
+                    await new Promise(r => setTimeout(r, 180 + Math.floor(Math.random() * 420)));
+                    const verifyRes = await fetchFastLeaveChannelWithStatus();
                     const verifiedOnCloud = Boolean(
-                        verifyCloud &&
-                        Array.isArray(verifyCloud.leaveApplications) &&
-                        verifyCloud.leaveApplications.some(a => a && a.id === appObj.id)
+                        verifyRes &&
+                        verifyRes.status === "ok" &&
+                        verifyRes.data &&
+                        Array.isArray(verifyRes.data.leaveApplications) &&
+                        verifyRes.data.leaveApplications.some(a => a && a.id === appObj.id)
                     );
                     if (verifiedOnCloud) {
                         cloudSynced = true;
                         break;
                     }
-                    // Another concurrent teacher wrote at the same millisecond: merge & re-push
-                    if (verifyCloud && verifyCloud.hasData) {
-                        mergeAndApplyCloudPayloadToLocal(verifyCloud, true);
+                    // Concurrent teacher wrote at the exact same millisecond: merge & re-push with random jitter
+                    if (verifyRes && verifyRes.status === "ok" && verifyRes.data) {
+                        mergeLeaveAppsFromFastChannel(verifyRes.data, false);
                     }
+                    await new Promise(r => setTimeout(r, 120 + Math.floor(Math.random() * 450)));
                 } else {
-                    await new Promise(r => setTimeout(r, 350 + Math.floor(Math.random() * 350)));
+                    await new Promise(r => setTimeout(r, 300 + Math.floor(Math.random() * 450)));
                 }
             }
         }
     } finally {
+        window._suppressLanPush = false;
         if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.innerHTML = origBtnHtml;
@@ -20067,8 +20396,23 @@ window.submitTeacherLeaveApplication = async function() {
     renderTeacherPortalHistory();
     renderAdminLeaveApprovalTab();
     switchTeacherPortalSubTab("tp-panel-history");
-    if (!cloudSynced && typeof pushStateToCloudServer === "function") {
-        setTimeout(() => { pushStateToCloudServer(true); }, 3000);
+
+    if (cloudSynced) {
+        // Post-commit delayed double-verification (+2.5s, +7s, +15s):
+        // Guards against a slow 4G peer whose earlier in-flight POST lands AFTER our initial verification!
+        [2500, 7000, 15000].forEach(delayMs => {
+            setTimeout(() => {
+                verifyAndHealOnCloud(appObj.id).catch(() => {});
+            }, delayMs);
+        });
+    } else if (typeof window.pushLeaveAppsFastChannel === "function") {
+        // Persistent background retry every 5s up to 12 times until mobile signal recovers AND read-back confirms ID on cloud
+        let retryCnt = 0;
+        const retryTimer = setInterval(async () => {
+            retryCnt++;
+            const confirmed = await verifyAndHealOnCloud(appObj.id).catch(() => false);
+            if (confirmed || retryCnt >= 12) clearInterval(retryTimer);
+        }, 5000);
     }
     showToast(cloudSynced
         ? `🚀 已成功提交 ${teacherName} 老师于 ${dateStr} 的【${getBilingualLeaveTypeLabel(leaveType)}】申请（共 ${selectedPeriods.length} 节需代课），已同步至教务处！ | Leave application submitted & synced!`
@@ -20497,11 +20841,25 @@ window.renderAdminLeaveApprovalTab = function() {
     const container = document.getElementById("adminLeaveApprovalListContainer");
     if (!container) return;
 
-    const statusFilter = document.getElementById("adminLeaveFilterStatus")?.value || "all";
+    const filterSel = document.getElementById("adminLeaveFilterStatus");
+    const statusFilter = filterSel?.value || "all";
     const searchKw = (document.getElementById("adminLeaveSearchInput")?.value || "").trim().toLowerCase();
 
-    const apps = (state.leaveApplications || []).filter(app => {
-        if (statusFilter !== "all" && app.status !== statusFilter) return false;
+    const allApps = Array.isArray(state.leaveApplications) ? state.leaveApplications : [];
+    if (filterSel) {
+        const cntPending = allApps.filter(a => (a.status || "pending") === "pending").length;
+        const cntDispatched = allApps.filter(a => a.status === "dispatched").length;
+        const cntRejected = allApps.filter(a => a.status === "rejected").length;
+        Array.from(filterSel.options).forEach(opt => {
+            if (opt.value === "all") opt.textContent = `全部状态 (${allApps.length})`;
+            else if (opt.value === "pending") opt.textContent = `⏳ 待处理申请 (${cntPending})`;
+            else if (opt.value === "dispatched") opt.textContent = `✅ 已批准并派代 (${cntDispatched})`;
+            else if (opt.value === "rejected") opt.textContent = `❌ 已退回 (${cntRejected})`;
+        });
+    }
+
+    const apps = allApps.filter(app => {
+        if (statusFilter !== "all" && (app.status || "pending") !== statusFilter) return false;
         if (searchKw) {
             const matchName = (app.teacher || "").toLowerCase().includes(searchKw);
             const matchDate = (app.date || "").toLowerCase().includes(searchKw);
@@ -20512,11 +20870,19 @@ window.renderAdminLeaveApprovalTab = function() {
     }).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
     if (apps.length === 0) {
+        const otherAppsHint = (statusFilter !== "all" && allApps.length > 0)
+            ? `<div style="margin-top:12px;">
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="document.getElementById('adminLeaveFilterStatus').value='all'; renderAdminLeaveApprovalTab();">
+                    📋 查看全部历史/已派代申请（共 ${allApps.length} 笔）
+                </button>
+               </div>`
+            : "";
         container.innerHTML = `
             <div style="text-align:center; padding:34px 16px; color:#64748b; background:#f8fafc; border-radius:12px; border:1px dashed #cbd5e1;">
                 <div style="font-size:32px; margin-bottom:8px;">📭</div>
                 <div style="font-size:15px; font-weight:700; color:#334155;">当前筛选条件下暂无教师请假申请记录</div>
                 <div style="font-size:12.5px; margin-top:4px;">当老师在手机、平板或电脑上登录个人账号并提交请假申请后，将实时显示在此处。</div>
+                ${otherAppsHint}
             </div>
         `;
         return;
@@ -20653,6 +21019,9 @@ window.adminMarkLeaveAppStatus = function(appId, newStatus) {
     app.status = newStatus;
     app.updatedAt = Date.now();
     saveLeaveApplications();
+    if (typeof window.scheduleLanSyncPush === "function") {
+        window.scheduleLanSyncPush();
+    }
     renderAdminLeaveApprovalTab();
     renderTeacherPortalHistory();
     showToast(newStatus === "dispatched" ? `✅ 已将 ${app.teacher} 老师的申请标记为已处理` : `❌ 已退回 ${app.teacher} 老师的请假申请`);

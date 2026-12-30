@@ -2711,7 +2711,7 @@ body {
                 </button>
                 <div id="headerSystemVersionBadge" class="admin-only-nav" title="当前系统打包更新版本（日期 / 24小时制时间）" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(15, 23, 42, 0.35); border: 1px solid rgba(255, 255, 255, 0.28); color: #e0f2fe; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 8px; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">
                     <span>🕒 版本</span>
-                    <span id="headerSystemVersionText">2026/12/30 14:01</span>
+                    <span id="headerSystemVersionText">2026/12/30 19:46</span>
                 </div>
             </div>
         </div>
@@ -4312,7 +4312,7 @@ body {
                     <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                         <div>
                             <h3>📅 我的个人周课表（星期一至星期五） / My Weekly Timetable (Monday – Friday)</h3>
-                            <p class="text-muted text-sm" style="margin:2px 0 0 0;">包含班主任晨读节次及常驻课表节次 | Includes form teacher morning reading and regular weekly lessons.</p>
+                            <p class="text-muted text-sm" style="margin:2px 0 0 0;">包含班主任晨读节次及常驻课表节次 | Includes form teacher morning reading and regular weekly lessons.</p></div><button type="button" class="btn btn-outline-primary btn-sm" onclick="manualRefreshTeacherTimetable()" style="white-space:nowrap;">🔄 同步最新课表 / Refresh Timetable</button><div style="display:none;">
                         </div>
                     </div>
                     <div id="tpMyScheduleContainer" class="panel-body" style="padding:16px; overflow-x:auto;"></div>
@@ -5019,15 +5019,24 @@ function parseAllSchedules(customCsvText = null) {
         let totalPeriods = 0;
         let periodFormula = "";
 
-        for (let i = 0; i < Math.min(8, lines.length); i++) {
-            const match = lines[i].match(/([^\s,",]+)\s*[\(（](\d+)(?:\s*\+\s*(\d+))?\s*节[\)）]/);
+        for (let i = 0; i < Math.min(10, lines.length); i++) {
+            const cleanedLine = lines[i]
+                .replace(/,/g, " ")
+                .replace(/([\u4e00-\u9fa5])\s+(?=[\u4e00-\u9fa5])/g, "$1")
+                .replace(/^课\s*程\s*表\s*/, "")
+                .trim();
+            const match = cleanedLine.match(/^([^\(\（,]+?)\s*[\(（]([^\)）]*\d[^\)）]*节[^\)）]*)[\)）]/);
             if (match) {
-                teacherName = match[1].trim();
-                baseTeachingPeriods = parseInt(match[2], 10);
-                extraHomeroomPeriods = match[3] ? parseInt(match[3], 10) : 0;
-                totalPeriods = baseTeachingPeriods + extraHomeroomPeriods;
-                periodFormula = match[3] ? `${baseTeachingPeriods}+${extraHomeroomPeriods}` : `${baseTeachingPeriods}`;
-                break;
+                const rawName = match[1].replace(/^课\s*程\s*表\s*/, "").replace(/\s+/g, " ").trim();
+                const nums = (match[2].match(/\d+/g) || []).map(n => parseInt(n, 10)).filter(n => !isNaN(n));
+                if (rawName && nums.length > 0) {
+                    teacherName = rawName;
+                    baseTeachingPeriods = nums[0];
+                    extraHomeroomPeriods = nums.slice(1).reduce((s, v) => s + v, 0);
+                    totalPeriods = baseTeachingPeriods + extraHomeroomPeriods;
+                    periodFormula = extraHomeroomPeriods > 0 ? `${baseTeachingPeriods}+${extraHomeroomPeriods}` : `${baseTeachingPeriods}`;
+                    break;
+                }
             }
         }
         if (!teacherName) continue;
@@ -5133,6 +5142,11 @@ const STORAGE_KEY_ADMIN_ACCOUNTS = "school_sub_admin_accounts_v1";
 const STORAGE_KEY_CLASS_SCHEDULES = "school_sub_class_schedules_v1";
 const STORAGE_KEY_TEACHER_SUBJECT_HEAD = "school_sub_teacher_subjhead_v1";
 const STORAGE_KEY_SUBJECT_HEAD_ROLES = "school_sub_subjhead_roles_v1";
+const STORAGE_KEY_SCHEDULE_REVISION = "school_sub_sched_rev_v1";
+
+function isStrictAdminSession() {
+    return Boolean(window.currentUserSession && window.currentUserSession.loggedIn && window.currentUserSession.role === "admin");
+}
 
 const DEFAULT_TEACHER_PASSWORD = "1234";
 const DEFAULT_ADMIN_ACCOUNTS = {
@@ -5249,6 +5263,7 @@ let state = {
     homeroomMap: {}, // className -> teacherName (e.g. "J1S": "心怡")
     classList: [], // ordered array of school class names (editable/renamable)
     classGrades: {}, // className -> grade level string (e.g. "初中" | "高中" | custom)
+    scheduleRevision: 0, // monotonic timetable revision timestamp so updated timetables always propagate immediately
     settings: {
         defaultMaxWeeklyPeriods: 26, // default cap if not set individually
         consecutiveLimit: 4,         // "不能出现连续4节课都进班" -> max allowed consecutive is 3
@@ -5294,6 +5309,8 @@ function loadState() {
         if (savedClassList) state.classList = JSON.parse(savedClassList);
         const savedClassGrades = localStorage.getItem(STORAGE_KEY_CLASS_GRADES);
         if (savedClassGrades) state.classGrades = JSON.parse(savedClassGrades);
+        const savedSchedRev = parseInt(localStorage.getItem(STORAGE_KEY_SCHEDULE_REVISION) || "0", 10);
+        if (savedSchedRev > 0) state.scheduleRevision = savedSchedRev;
     } catch (e) {
         console.error("Failed to load state:", e);
     }
@@ -5351,7 +5368,9 @@ function openIdbDatabase() {
 
 async function idbSaveKey(key, value) {
     if (!window._suppressLanPush) {
-        if (typeof window.scheduleLanSyncPush === "function") {
+        // STRICT ROLE GUARD: Only an authenticated Academic Affairs Admin may push the full main DB snapshot!
+        // Teachers use dedicated fast-lane channels for leave applications & personal password changes so a teacher's cached localStorage NEVER reverts newly uploaded timetables on the cloud.
+        if (isStrictAdminSession() && key !== STORAGE_KEY_LEAVE_APPLICATIONS && typeof window.scheduleLanSyncPush === "function") {
             window.scheduleLanSyncPush();
         }
         if (typeof window.scheduleAutoSnapshot === "function") {
@@ -5743,7 +5762,10 @@ function saveTeacherPasswords() {
         localStorage.setItem(STORAGE_KEY_TEACHER_PASSWORDS, JSON.stringify(state.teacherPasswords));
     } catch (e) {}
     idbSaveKey(STORAGE_KEY_TEACHER_PASSWORDS, state.teacherPasswords);
-    if (typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleLanSyncPush === "function") {
+    if (!window._suppressLanPush && typeof window.schedulePasswordsFastPush === "function") {
+        window.schedulePasswordsFastPush();
+    }
+    if (isStrictAdminSession() && typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleLanSyncPush === "function") {
         window.scheduleLanSyncPush();
     }
 }
@@ -5901,6 +5923,10 @@ function saveLeaveApplications() {
 }
 
 function touchAdminWriteTimestamp() {
+    if (!isStrictAdminSession()) {
+        // Non-admin browsers (teachers, principal, or login screen) must NEVER advance adminUpdatedAt or mark pending admin writes!
+        return;
+    }
     const baseAdmin = (typeof lastLocalAdminWriteTimestamp !== "undefined" ? lastLocalAdminWriteTimestamp : 0) || 0;
     const baseServer = (typeof lastAppliedServerTimestamp !== "undefined" ? lastAppliedServerTimestamp : 0) || 0;
     const nowTs = Math.max(Date.now(), baseAdmin + 1, baseServer + 1);
@@ -11891,6 +11917,11 @@ function handleHomeroomFileUpload(e) {
 // ============================================================================
 
 function saveTeachersData() {
+    state.scheduleRevision = Math.max((state.scheduleRevision || 0) + 1, Date.now());
+    try {
+        localStorage.setItem(STORAGE_KEY_SCHEDULE_REVISION, String(state.scheduleRevision));
+    } catch (e) {}
+    idbSaveKey(STORAGE_KEY_SCHEDULE_REVISION, state.scheduleRevision);
     if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
     if (typeof invalidateEnrichedRecordsCache === "function") invalidateEnrichedRecordsCache();
     try {
@@ -12589,26 +12620,59 @@ function parseLimitsRows(rows) {
     return count;
 }
 
+function normalizeTeacherMatchKey(name) {
+    return String(name || "").replace(/\s+/g, "").toLowerCase();
+}
+
+function resolveExistingTeacherCanonicalName(rawName, existingMap) {
+    const clean = String(rawName || "").replace(/\s+/g, " ").trim();
+    if (!clean || !existingMap || typeof existingMap !== "object") return clean;
+    if (Object.prototype.hasOwnProperty.call(existingMap, clean)) return clean;
+    const targetKey = normalizeTeacherMatchKey(clean);
+    if (!targetKey) return clean;
+    const found = Object.keys(existingMap).find(k => normalizeTeacherMatchKey(k) === targetKey);
+    return found || clean;
+}
+
 function mergeUploadedTeachersData(parsedTeachers, sourceLabel) {
     const existingData = (TEACHERS_DATA && typeof TEACHERS_DATA === "object") ? TEACHERS_DATA : {};
     const merged = { ...existingData };
     const updatedNames = [];
     const addedNames = [];
+    const updatedCanonicalSet = new Set();
 
-    Object.keys(parsedTeachers || {}).forEach(name => {
-        if (existingData[name]) {
-            updatedNames.push(name);
+    Object.keys(parsedTeachers || {}).forEach(rawName => {
+        const canonicalName = resolveExistingTeacherCanonicalName(rawName, existingData);
+        const incomingObj = { ...parsedTeachers[rawName], name: canonicalName };
+        if (existingData[canonicalName]) {
+            if (!updatedCanonicalSet.has(canonicalName)) {
+                updatedNames.push(canonicalName);
+                updatedCanonicalSet.add(canonicalName);
+            }
         } else {
-            addedNames.push(name);
+            addedNames.push(canonicalName);
         }
-        merged[name] = parsedTeachers[name];
+        merged[canonicalName] = incomingObj;
+
+        // If existingData previously contained any case/whitespace duplicate variant (e.g. "NURDIYANA" vs "NUR DIYANA", "melisa" vs "Melisa"),
+        // keep that variant's schedule synchronized too so any saved teacher session immediately sees the new timetable!
+        const matchKey = normalizeTeacherMatchKey(canonicalName);
+        Object.keys(merged).forEach(existingKey => {
+            if (existingKey !== canonicalName && normalizeTeacherMatchKey(existingKey) === matchKey) {
+                merged[existingKey] = { ...incomingObj, name: existingKey };
+            }
+        });
     });
 
     const parsedCount = Object.keys(parsedTeachers || {}).length;
-    const preservedCount = Object.keys(existingData).filter(n => !parsedTeachers[n]).length;
+    const preservedCount = Object.keys(existingData).filter(n => !updatedCanonicalSet.has(resolveExistingTeacherCanonicalName(n, existingData))).length;
 
     TEACHERS_DATA = merged;
     saveTeachersData();
+    // Immediately push updated schedule to cloud if logged in as Admin
+    if (isStrictAdminSession() && typeof pushStateToCloudServer === "function") {
+        setTimeout(() => { pushStateToCloudServer(true); }, 120);
+    }
 
     populateTeacherSelects();
     if (typeof populateAuthAndPortalTeacherSelects === "function") populateAuthAndPortalTeacherSelects();
@@ -12929,11 +12993,18 @@ function buildScheduleVerifyModalData(parsedTeachers, sourceLabel, extraWarnings
     let mismatchCount = 0;
     let updateCount = 0;
     let newCount = 0;
+    const matchedExistingKeys = new Set();
 
-    names.forEach((name, idx) => {
-        const t = parsedTeachers[name];
-        const isUpdate = Boolean(existingData[name]);
-        if (isUpdate) updateCount++; else newCount++;
+    names.forEach((rawName, idx) => {
+        const canonicalName = resolveExistingTeacherCanonicalName(rawName, existingData);
+        const t = parsedTeachers[rawName];
+        const isUpdate = Boolean(existingData[canonicalName]);
+        if (isUpdate) {
+            updateCount++;
+            matchedExistingKeys.add(canonicalName);
+        } else {
+            newCount++;
+        }
 
         const counts = countScheduleExtractedPeriods(t.schedule);
         const headerTotal = parseInt(t.weeklyTotal || 0, 10) || 0;
@@ -12948,23 +13019,25 @@ function buildScheduleVerifyModalData(parsedTeachers, sourceLabel, extraWarnings
             counts.totalWithMorning === headerBase ||
             counts.totalWithMorning === headerTotal;
 
+        const displayName = (canonicalName !== rawName) ? `${canonicalName} (原文件: ${rawName})` : canonicalName;
+
         if (!matchesHeader) {
             mismatchCount++;
             highlight = "warn";
             statusText = `⚠️ 核对节数`;
-            warnings.push(`【${name}】表头写 ${t.periodFormula || headerTotal} 节（合计 ${headerTotal} 节），但课表实抓正课 ${counts.teachingNoMorning} 节 / 含晨读共 ${counts.totalWithMorning} 节${counts.dutyCount ? `（另共备/会议 ${counts.dutyCount} 节）` : ""}`);
+            warnings.push(`【${canonicalName}】表头写 ${t.periodFormula || headerTotal} 节（合计 ${headerTotal} 节），但课表实抓正课 ${counts.teachingNoMorning} 节 / 含晨读共 ${counts.totalWithMorning} 节${counts.dutyCount ? `（另共备/会议 ${counts.dutyCount} 节）` : ""}`);
         } else if (counts.teachingNoMorning === 0 && counts.totalWithMorning === 0) {
             mismatchCount++;
             highlight = "warn";
             statusText = `⚠️ 空课表`;
-            warnings.push(`【${name}】未抓取到任何周一至周五课表节次，请确认源文件内容。`);
+            warnings.push(`【${canonicalName}】未抓取到任何周一至周五课表节次，请确认源文件内容。`);
         }
 
         rows.push({
             _highlight: highlight,
             cells: [
                 idx + 1,
-                name,
+                displayName,
                 isUpdate ? "覆盖旧课表" : "新增老师",
                 t.periodFormula ? `${t.periodFormula} (${headerTotal})` : headerTotal,
                 `${counts.teachingNoMorning}${counts.morningCount ? ` +晨读${counts.morningCount}` : ""}`,
@@ -12974,7 +13047,7 @@ function buildScheduleVerifyModalData(parsedTeachers, sourceLabel, extraWarnings
         });
     });
 
-    const preservedCount = Object.keys(existingData).filter(n => !parsedTeachers[n]).length;
+    const preservedCount = Object.keys(existingData).filter(n => !matchedExistingKeys.has(resolveExistingTeacherCanonicalName(n, existingData))).length;
     const stats = [
         { text: `共解析 ${names.length} 位老师`, cls: "badge-primary" },
         { text: `覆盖旧课表 ${updateCount} 位`, cls: "badge-success" },
@@ -13355,6 +13428,8 @@ async function handlePdfLimitsUpload(e) {
         let warnCount = 0;
 
         parsedRows.forEach((row, idx) => {
+            const canonicalName = resolveExistingTeacherCanonicalName(row.name, TEACHERS_DATA);
+            row.name = canonicalName;
             const { name, totalTeaching, schoolLimit } = row;
             const existingT = TEACHERS_DATA[name];
             const schedTotal = existingT ? (parseInt(existingT.weeklyTotal || 0, 10) || 0) : null;
@@ -13483,8 +13558,22 @@ async function handlePdfScheduleUpload(e) {
         for (let pgIdx = 0; pgIdx < pages.length; pgIdx++) {
             const pg = pages[pgIdx];
             const pgNo = pgIdx + 1;
-            // 1. Find teacher name & period count header (e.g., 王棋传(12节+2节), 黄美琴(24节+特辅2节), 陈伟杰(16节+2节+特辅1节))
-            const topRows = groupPdfItemsIntoRows(pg.items.filter(it => it.y > 680), 8);
+            // 1. Locate 5 weekday columns first so header search works on BOTH Portrait (y>680) AND Landscape / single-page PDFs (y~450-580)!
+            const dayHeaders = {};
+            let maxWeekdayHeaderY = 0;
+            const dayNames = ["星期一", "星期二", "星期三", "星期四", "星期五"];
+            pg.items.forEach(it => {
+                const idx = dayNames.indexOf(it.str.replace(/\s+/g, ""));
+                if (idx >= 0) {
+                    dayHeaders[idx + 1] = it.x + (it.w / 2);
+                    if (it.y > maxWeekdayHeaderY) maxWeekdayHeaderY = it.y;
+                }
+            });
+
+            // 2. Find teacher name & period count header (supports Melisa(26节), 朱秀萍(18+2节), 王棋传(12节+2节), 黄美琴(24+特辅2节), 陈伟杰(16节+2节+特辅1节), NUR DIYANA(24节))
+            const pageMaxY = pg.items.reduce((mx, it) => Math.max(mx, it.y || 0), 0);
+            const headerMinY = maxWeekdayHeaderY > 0 ? (maxWeekdayHeaderY - 8) : Math.max(0, pageMaxY - 240);
+            const topRows = groupPdfItemsIntoRows(pg.items.filter(it => it.y >= headerMinY), 8);
             let teacherName = null;
             let baseTeachingPeriods = 0;
             let extraHomeroomPeriods = 0;
@@ -13492,17 +13581,30 @@ async function handlePdfScheduleUpload(e) {
             let periodFormula = "";
 
             for (const r of topRows) {
-                const lineText = r.items.map(i => i.str).join("").replace(/\s+/g, "");
-                const m = lineText.match(/([^\s,"\(\（]+?)\s*[\(（](\d+)\s*节(?:\s*\+\s*(?:特辅\s*)?(\d+)\s*节)?(?:\s*\+\s*(?:特辅\s*)?(\d+)\s*节)?[\)）]/);
+                const sortedItems = r.items.slice().sort((a, b) => a.x - b.x);
+                const joinedLine = sortedItems
+                    .map(i => String(i.str || "").trim())
+                    .filter(Boolean)
+                    .join(" ")
+                    .replace(/([\u4e00-\u9fa5])\s+(?=[\u4e00-\u9fa5])/g, "$1")
+                    .replace(/课\s*程\s*表/g, "")
+                    .trim();
+                const m = joinedLine.match(/([^\(\（,"]+?)\s*[\(（]([^\)）]*\d[^\)）]*节[^\)）]*)[\)）]/);
                 if (m) {
-                    teacherName = m[1].replace(/^课\s*程\s*表/, "").trim();
-                    baseTeachingPeriods = parseInt(m[2], 10);
-                    const ex1 = m[3] ? parseInt(m[3], 10) : 0;
-                    const ex2 = m[4] ? parseInt(m[4], 10) : 0;
-                    extraHomeroomPeriods = ex1 + ex2;
-                    totalPeriods = baseTeachingPeriods + extraHomeroomPeriods;
-                    periodFormula = extraHomeroomPeriods > 0 ? `${baseTeachingPeriods}+${extraHomeroomPeriods}` : `${baseTeachingPeriods}`;
-                    break;
+                    const cleanedName = m[1]
+                        .replace(/^.*课\s*程\s*表\s*/, "")
+                        .replace(/^安顺三民独立中学\s*/, "")
+                        .replace(/\s+/g, " ")
+                        .trim();
+                    const nums = (m[2].match(/\d+/g) || []).map(n => parseInt(n, 10)).filter(n => !isNaN(n));
+                    if (cleanedName && nums.length > 0) {
+                        teacherName = resolveExistingTeacherCanonicalName(cleanedName, TEACHERS_DATA);
+                        baseTeachingPeriods = nums[0];
+                        extraHomeroomPeriods = nums.slice(1).reduce((s, v) => s + v, 0);
+                        totalPeriods = baseTeachingPeriods + extraHomeroomPeriods;
+                        periodFormula = extraHomeroomPeriods > 0 ? `${baseTeachingPeriods}+${extraHomeroomPeriods}` : `${baseTeachingPeriods}`;
+                        break;
+                    }
                 }
             }
             if (!teacherName) {
@@ -13510,15 +13612,6 @@ async function handlePdfScheduleUpload(e) {
                 continue;
             }
 
-            // 2. Locate 5 weekday columns (星期一 .. 星期五)
-            const dayHeaders = {};
-            const dayNames = ["星期一", "星期二", "星期三", "星期四", "星期五"];
-            pg.items.forEach(it => {
-                const idx = dayNames.indexOf(it.str.replace(/\s+/g, ""));
-                if (idx >= 0) {
-                    dayHeaders[idx + 1] = it.x + (it.w / 2);
-                }
-            });
             if (Object.keys(dayHeaders).length < 5) {
                 pdfWarnings.push(`PDF 第 ${pgNo} 页（${teacherName}）未完整识别到星期一～星期五栏头（仅找到 ${Object.keys(dayHeaders).length} 列），已跳过该页。`);
                 continue;
@@ -15590,6 +15683,7 @@ window.saveTimetableCellFromModal = function() {
     renderTeacherTimetable();
     renderDataManageTab();
     renderAll();
+    if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(false);
 
     const pDef = PERIOD_DEFS.find(p => p.key === periodKey);
     const dayName = DAYS.find(d => d.key === dayOfWeek)?.name || "";
@@ -15625,6 +15719,7 @@ window.clearCurrentTimetableCell = function() {
     renderTeacherTimetable();
     renderDataManageTab();
     renderAll();
+    if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(false);
 
     showToast(`🗑️ 已清空【${teacherName}】老师在【${dayName} ${pDef ? pDef.label : periodKey}】的排课`);
     closeEditTimetableModal();
@@ -17631,6 +17726,8 @@ const ZERO_CONFIG_LEAVE_APPS_KEY = "school_sub_frankyheng85_heng_leave_apps_fast
 const ZERO_CONFIG_LEAVE_APPS_URL = `https://textdb.dev/api/data/${ZERO_CONFIG_LEAVE_APPS_KEY}`;
 const ZERO_CONFIG_SUBJ_HEAD_KEY = "school_sub_frankyheng85_heng_subjhead_fast_v1";
 const ZERO_CONFIG_SUBJ_HEAD_URL = `https://textdb.dev/api/data/${ZERO_CONFIG_SUBJ_HEAD_KEY}`;
+const ZERO_CONFIG_PASSWORDS_KEY = "school_sub_frankyheng85_heng_passwords_fast_v1";
+const ZERO_CONFIG_PASSWORDS_URL = `https://textdb.dev/api/data/${ZERO_CONFIG_PASSWORDS_KEY}`;
 
 let cloudSyncTimer = null;
 let cloudPollInterval = null;
@@ -17809,19 +17906,20 @@ function checkUrlHashForCloudInvite() {
 
 function buildLanSyncPayload(timestampOverride) {
     const nowTs = Math.max(timestampOverride || Date.now(), (lastAppliedServerTimestamp || 0) + 1);
-    const isAdminSession = (!window.currentUserSession || !window.currentUserSession.loggedIn || window.currentUserSession.role === "admin");
+    const isAdminSession = isStrictAdminSession();
     if (isAdminSession) {
         lastLocalAdminWriteTimestamp = Math.max(nowTs, lastLocalAdminWriteTimestamp || 0);
         try { localStorage.setItem(STORAGE_KEY_ADMIN_UPDATED_AT, String(lastLocalAdminWriteTimestamp)); } catch (e) {}
     }
 
-    const hasCustomSched = Boolean(localStorage.getItem(STORAGE_KEY_CUSTOM_SCHEDULE));
+    const hasCustomSched = Boolean((TEACHERS_DATA && Object.keys(TEACHERS_DATA).length > 0) || localStorage.getItem(STORAGE_KEY_CUSTOM_SCHEDULE));
     const ayResetAt = parseInt(localStorage.getItem("school_sub_ay_reset_at_v1") || "0", 10) || 0;
 
     return {
         hasData: true,
         updatedAt: nowTs,
         adminUpdatedAt: isAdminSession ? lastLocalAdminWriteTimestamp : (lastLocalAdminWriteTimestamp || 0),
+        scheduleRevision: state.scheduleRevision || 0,
         academicYearResetAt: ayResetAt,
         records: state.records || [],
         leaveEvents: state.leaveEvents || [],
@@ -17885,9 +17983,38 @@ function hasMeaningfulAdminData() {
 function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
     if (!serverData || !serverData.hasData) return false;
     let foundNewLocalAppsNotOnServer = false;
+    let didScheduleOrMetaChange = false;
 
     window._suppressLanPush = true;
     try {
+        const strictAdmin = isStrictAdminSession();
+        if (!strictAdmin) {
+            // Non-admin clients (Teachers, Principals, Login screen) NEVER hold pending admin writes!
+            hasPendingLocalAdminWrite = false;
+        }
+
+        const serverAdminTs = serverData.adminUpdatedAt || serverData.updatedAt || 0;
+        const serverSchedRev = parseInt(serverData.scheduleRevision || "0", 10) || 0;
+        const localSchedRev = parseInt(state.scheduleRevision || "0", 10) || 0;
+        const adminWritePending = strictAdmin && Boolean(hasPendingLocalAdminWrite || cloudSyncTimer);
+
+        // Architectural Rule:
+        // 1. Teachers, Principals, and unlogged-in browsers ALWAYS unconditionally accept the cloud's latest timetables & school settings!
+        // 2. Logged-in Admin browsers accept cloud state whenever no local admin write is in-flight and server has newer scheduleRevision or adminUpdatedAt (or local is empty).
+        const shouldApplyAdminState = !strictAdmin ? true : (
+            !adminWritePending && (
+                (serverSchedRev > localSchedRev) ||
+                (serverAdminTs > lastLocalAdminWriteTimestamp) ||
+                (!hasMeaningfulAdminData() && lastLocalAdminWriteTimestamp === 0)
+            )
+        );
+
+        const prevScheduleCount = Object.keys(TEACHERS_DATA || {}).length;
+        const activePortalTeacher = (typeof getActivePortalTeacherName === "function") ? getActivePortalTeacherName() : "";
+        const prevActiveTeacherSnap = activePortalTeacher && TEACHERS_DATA && TEACHERS_DATA[activePortalTeacher]
+            ? JSON.stringify(TEACHERS_DATA[activePortalTeacher])
+            : "";
+
         // 1. Merge deleted leave application IDs
         const localDel = getDeletedLeaveAppIds();
         const serverDel = Array.isArray(serverData.deletedAppIds) ? serverData.deletedAppIds : [];
@@ -17942,8 +18069,8 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
                 ...serverData.teacherPasswords,
                 ...(state.teacherPasswords || {})
             };
-            // If server timestamp is newer and no local password edit is in-flight, let server password win
-            if (!recentlyEditedPwd && (serverData.updatedAt || 0) >= lastAppliedServerTimestamp) {
+            // If no local password edit is in-flight, let server password win
+            if (!recentlyEditedPwd && (!strictAdmin || (serverData.updatedAt || 0) >= lastAppliedServerTimestamp)) {
                 state.teacherPasswords = {
                     ...(state.teacherPasswords || {}),
                     ...serverData.teacherPasswords
@@ -17953,34 +18080,33 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
             idbSaveKey(STORAGE_KEY_TEACHER_PASSWORDS, state.teacherPasswords);
         }
 
-        // 3b. Always pull classSchedules & teacherSubjectHead when local is empty or server is newer
+        // 3b. Always pull classSchedules & teacherSubjectHead when non-admin, local is empty, or server is newer
         if (serverData.classSchedules && typeof serverData.classSchedules === "object") {
-            const recentlyEditedClsSched = (Date.now() - (lastLocalClassScheduleWriteAt || 0)) < 10000;
+            const recentlyEditedClsSched = strictAdmin && ((Date.now() - (lastLocalClassScheduleWriteAt || 0)) < 10000);
             const serverClsKeys = Object.keys(serverData.classSchedules);
             const localClsKeys = Object.keys(state.classSchedules || {});
-            const srvAdminTs = serverData.adminUpdatedAt || serverData.updatedAt || 0;
-            if (!recentlyEditedClsSched && serverClsKeys.length > 0 && (localClsKeys.length === 0 || srvAdminTs >= lastLocalAdminWriteTimestamp)) {
+            if (!recentlyEditedClsSched && serverClsKeys.length > 0 && (shouldApplyAdminState || localClsKeys.length === 0 || serverAdminTs >= lastLocalAdminWriteTimestamp)) {
                 state.classSchedules = serverData.classSchedules;
                 try { localStorage.setItem(STORAGE_KEY_CLASS_SCHEDULES, JSON.stringify(state.classSchedules)); } catch (e) {}
                 idbSaveKey(STORAGE_KEY_CLASS_SCHEDULES, state.classSchedules);
             }
         }
         if (serverData.teacherSubjectHead && typeof serverData.teacherSubjectHead === "object") {
-            const recentlyEditedSubjHead = (Date.now() - (lastLocalSubjectHeadWriteAt || 0)) < 10000;
+            const recentlyEditedSubjHead = strictAdmin && ((Date.now() - (lastLocalSubjectHeadWriteAt || 0)) < 10000);
             const srvKeys = Object.keys(serverData.teacherSubjectHead);
             const locKeys = Object.keys(state.teacherSubjectHead || {});
-            const srvAdminTs = serverData.adminUpdatedAt || serverData.updatedAt || 0;
             // NEVER let an empty {} from main cloud overwrite local configured Subject Head assignments!
-            if (!recentlyEditedSubjHead && srvKeys.length > 0 && (shouldApplyAdminState || srvAdminTs >= lastLocalAdminWriteTimestamp || locKeys.length === 0)) {
-                state.teacherSubjectHead = { ...(state.teacherSubjectHead || {}), ...serverData.teacherSubjectHead };
+            if (!recentlyEditedSubjHead && srvKeys.length > 0 && (shouldApplyAdminState || serverAdminTs >= lastLocalAdminWriteTimestamp || locKeys.length === 0)) {
+                state.teacherSubjectHead = !strictAdmin
+                    ? { ...serverData.teacherSubjectHead }
+                    : { ...(state.teacherSubjectHead || {}), ...serverData.teacherSubjectHead };
                 try { localStorage.setItem(STORAGE_KEY_TEACHER_SUBJECT_HEAD, JSON.stringify(state.teacherSubjectHead)); } catch (e) {}
                 idbSaveKey(STORAGE_KEY_TEACHER_SUBJECT_HEAD, state.teacherSubjectHead);
             }
         }
         if (Array.isArray(serverData.subjectHeadRoles) && serverData.subjectHeadRoles.length > 0) {
-            const recentlyEditedRoles = (Date.now() - (lastLocalSubjectHeadRolesWriteAt || 0)) < 10000;
-            const srvAdminTs = serverData.adminUpdatedAt || serverData.updatedAt || 0;
-            if (!recentlyEditedRoles && (shouldApplyAdminState || srvAdminTs >= lastLocalAdminWriteTimestamp || !localStorage.getItem(STORAGE_KEY_SUBJECT_HEAD_ROLES))) {
+            const recentlyEditedRoles = strictAdmin && ((Date.now() - (lastLocalSubjectHeadRolesWriteAt || 0)) < 10000);
+            if (!recentlyEditedRoles && (shouldApplyAdminState || serverAdminTs >= lastLocalAdminWriteTimestamp || !localStorage.getItem(STORAGE_KEY_SUBJECT_HEAD_ROLES))) {
                 state.subjectHeadRoles = serverData.subjectHeadRoles;
                 if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
                 try { localStorage.setItem(STORAGE_KEY_SUBJECT_HEAD_ROLES, JSON.stringify(state.subjectHeadRoles)); } catch (e) {}
@@ -17993,13 +18119,6 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
         const serverAdminDel = Array.isArray(serverData.deletedAdminIds) ? serverData.deletedAdminIds : [];
         const deletedAdminSet = new Set([...localAdminDel, ...serverAdminDel]);
         saveDeletedAdminItemIds(Array.from(deletedAdminSet));
-
-        const serverAdminTs = serverData.adminUpdatedAt || serverData.updatedAt || 0;
-        const adminWritePending = Boolean(hasPendingLocalAdminWrite || cloudSyncTimer);
-        const shouldApplyAdminState = !adminWritePending && (
-            (serverAdminTs > lastLocalAdminWriteTimestamp) ||
-            (!hasMeaningfulAdminData() && lastLocalAdminWriteTimestamp === 0)
-        );
 
         if (Array.isArray(serverData.records)) {
             state.records = mergeArraysByIdWithTombstones(state.records, serverData.records, deletedAdminSet, shouldApplyAdminState);
@@ -18026,7 +18145,7 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
         const serverResetAt = serverData.academicYearResetAt || 0;
         const localResetAt = parseInt(localStorage.getItem("school_sub_ay_reset_at_v1") || "0", 10) || 0;
         const isServerResetNewer = serverResetAt > localResetAt;
-        const isLocalResetNewer = localResetAt > serverResetAt;
+        const isLocalResetNewer = strictAdmin && (localResetAt > serverResetAt);
 
         if (isServerResetNewer) {
             try { localStorage.setItem("school_sub_ay_reset_at_v1", String(serverResetAt)); } catch (e) {}
@@ -18129,12 +18248,29 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
                 if (typeof sanitizeAllTeacherSubjects === "function") sanitizeAllTeacherSubjects(TEACHERS_DATA);
                 try { localStorage.setItem(STORAGE_KEY_CUSTOM_SCHEDULE, JSON.stringify(TEACHERS_DATA)); } catch (e) {}
                 idbSaveKey(STORAGE_KEY_CUSTOM_SCHEDULE, TEACHERS_DATA);
+                if (serverSchedRev > (state.scheduleRevision || 0)) {
+                    state.scheduleRevision = serverSchedRev;
+                    try { localStorage.setItem(STORAGE_KEY_SCHEDULE_REVISION, String(serverSchedRev)); } catch (e) {}
+                    idbSaveKey(STORAGE_KEY_SCHEDULE_REVISION, serverSchedRev);
+                }
             }
             if (typeof invalidateEnrichedRecordsCache === "function") invalidateEnrichedRecordsCache();
-            if (serverAdminTs > lastLocalAdminWriteTimestamp) {
+            if (strictAdmin && serverAdminTs > lastLocalAdminWriteTimestamp) {
                 lastLocalAdminWriteTimestamp = serverAdminTs;
                 try { localStorage.setItem(STORAGE_KEY_ADMIN_UPDATED_AT, String(serverAdminTs)); } catch (e) {}
+            } else if (!strictAdmin && lastLocalAdminWriteTimestamp > 0) {
+                // Clean up any poisoned local admin timestamp left on teacher/login devices by older versions!
+                lastLocalAdminWriteTimestamp = 0;
+                try { localStorage.removeItem(STORAGE_KEY_ADMIN_UPDATED_AT); } catch (e) {}
             }
+        }
+
+        const nextScheduleCount = Object.keys(TEACHERS_DATA || {}).length;
+        const nextActiveTeacherSnap = activePortalTeacher && TEACHERS_DATA && TEACHERS_DATA[activePortalTeacher]
+            ? JSON.stringify(TEACHERS_DATA[activePortalTeacher])
+            : "";
+        if (nextScheduleCount !== prevScheduleCount || nextActiveTeacherSnap !== prevActiveTeacherSnap) {
+            didScheduleOrMetaChange = true;
         }
 
         // Auto-sync leave application status with actual dispatched records ONLY if the record was created AFTER/AT the leave application!
@@ -18155,7 +18291,7 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
         lastAppliedServerTimestamp = Math.max(lastAppliedServerTimestamp, serverData.updatedAt || Date.now());
         try { localStorage.setItem(STORAGE_KEY_CLOUD_UPDATED_AT, String(lastAppliedServerTimestamp)); } catch (e) {}
 
-        const hasServerUpdate = !silent || !cloudInitialPullCompleted || (serverData.updatedAt || 0) > prevAppliedTs || foundNewLocalAppsNotOnServer;
+        const hasServerUpdate = !silent || !cloudInitialPullCompleted || didScheduleOrMetaChange || (serverData.updatedAt || 0) > prevAppliedTs || foundNewLocalAppsNotOnServer;
 
         if (hasServerUpdate) {
             const activeEl = document.activeElement;
@@ -18546,6 +18682,17 @@ window.pullLeaveAppsFastChannel = async function(allowAlert) {
 };
 
 async function pushStateToCloudServer(silent) {
+    // STRICT ARCHITECTURAL GUARD: Only an authenticated Admin browser may write to the main 5-shard school database!
+    // Teachers use dedicated fast-lane channels for leave applications & personal password resets.
+    if (!isStrictAdminSession()) {
+        hasPendingLocalAdminWrite = false;
+        cloudPushPending = false;
+        if (!silent) {
+            showToast("ℹ️ 当前为非教务管理员端，无需推送全校主库（个人请假与改密已走专属实时通道）");
+        }
+        return false;
+    }
+
     if (cloudSyncInProgress) {
         cloudPushPending = true;
         return false;
@@ -18554,8 +18701,9 @@ async function pushStateToCloudServer(silent) {
     cloudPushPending = false;
 
     try {
-        // 0. Pull fast-lane leave applications first so main cloud snapshot always includes every teacher's leave!
+        // 0. Pull fast-lane leave applications, passwords & subject head roles first so main cloud snapshot always includes every teacher's latest updates!
         await window.pullLeaveAppsFastChannel(false);
+        if (typeof window.pullPasswordsFastChannel === "function") await window.pullPasswordsFastChannel();
 
         // 1. Read-Before-Write Merge with STRICT ABORT-ON-NETWORK-ERROR GUARD + TORN-SHARD SELF-HEALING!
         const cloudRes = await fetchZeroConfigCloudStateWithStatus();
@@ -18649,6 +18797,10 @@ async function pushStateToCloudServer(silent) {
 }
 
 window.scheduleLanSyncPush = function() {
+    if (!isStrictAdminSession()) {
+        hasPendingLocalAdminWrite = false;
+        return;
+    }
     const nowTs = Date.now();
     lastAppliedServerTimestamp = nowTs;
     try { localStorage.setItem(STORAGE_KEY_CLOUD_UPDATED_AT, String(nowTs)); } catch (e) {}
@@ -18656,6 +18808,96 @@ window.scheduleLanSyncPush = function() {
     cloudSyncTimer = setTimeout(() => {
         pushStateToCloudServer(true);
     }, 350);
+};
+
+// ============================================================================
+// DEDICATED FAST-LANE CLOUD CHANNEL FOR TEACHER PERSONAL PASSWORDS (~2 KB)
+// Allows teachers to change their personal passwords without ever touching or overwriting the 5-shard main timetable DB!
+// ============================================================================
+let fastPasswordsSyncInProgress = false;
+let fastPasswordsPushTimer = null;
+
+window.pushPasswordsFastChannel = async function() {
+    if (fastPasswordsSyncInProgress) return false;
+    fastPasswordsSyncInProgress = true;
+    try {
+        let mergedPasswords = { ...(state.teacherPasswords || {}) };
+        try {
+            const readRes = await readChunkedCloudStringWithStatus(ZERO_CONFIG_PASSWORDS_URL);
+            if (readRes.status === "ok" && readRes.text) {
+                const rawText = readRes.text;
+                const remote = rawText.startsWith("{") ? JSON.parse(rawText) : JSON.parse(base64ToUtf8(rawText));
+                if (remote && remote.teacherPasswords && typeof remote.teacherPasswords === "object") {
+                    mergedPasswords = { ...remote.teacherPasswords, ...(state.teacherPasswords || {}) };
+                    state.teacherPasswords = mergedPasswords;
+                    window._suppressLanPush = true;
+                    try {
+                        localStorage.setItem(STORAGE_KEY_TEACHER_PASSWORDS, JSON.stringify(state.teacherPasswords));
+                        idbSaveKey(STORAGE_KEY_TEACHER_PASSWORDS, state.teacherPasswords);
+                    } catch (e) {}
+                    window._suppressLanPush = false;
+                }
+            }
+        } catch (readErr) {}
+
+        const payload = {
+            hasPasswordData: true,
+            updatedAt: Date.now(),
+            teacherPasswords: mergedPasswords
+        };
+        const b64Body = utf8ToBase64(JSON.stringify(payload));
+        return await writeChunkedCloudString(ZERO_CONFIG_PASSWORDS_URL, b64Body);
+    } catch (e) {
+        return false;
+    } finally {
+        window._suppressLanPush = false;
+        fastPasswordsSyncInProgress = false;
+    }
+};
+
+window.schedulePasswordsFastPush = function() {
+    if (fastPasswordsPushTimer) clearTimeout(fastPasswordsPushTimer);
+    fastPasswordsPushTimer = setTimeout(() => {
+        window.pushPasswordsFastChannel();
+    }, 180);
+};
+
+window.pullPasswordsFastChannel = async function() {
+    try {
+        const readRes = await readChunkedCloudStringWithStatus(ZERO_CONFIG_PASSWORDS_URL);
+        if (readRes.status === "ok" && readRes.text) {
+            const rawText = readRes.text;
+            const remote = rawText.startsWith("{") ? JSON.parse(rawText) : JSON.parse(base64ToUtf8(rawText));
+            if (remote && remote.teacherPasswords && typeof remote.teacherPasswords === "object" && Object.keys(remote.teacherPasswords).length > 0) {
+                const recentlyEdited = (Date.now() - (lastLocalPasswordWriteAt || 0)) < 8000;
+                const nextMap = recentlyEdited
+                    ? { ...remote.teacherPasswords, ...(state.teacherPasswords || {}) }
+                    : { ...(state.teacherPasswords || {}), ...remote.teacherPasswords };
+                const prevStr = JSON.stringify(state.teacherPasswords || {});
+                const nextStr = JSON.stringify(nextMap);
+                if (prevStr !== nextStr) {
+                    state.teacherPasswords = nextMap;
+                    window._suppressLanPush = true;
+                    try {
+                        localStorage.setItem(STORAGE_KEY_TEACHER_PASSWORDS, nextStr);
+                        idbSaveKey(STORAGE_KEY_TEACHER_PASSWORDS, state.teacherPasswords);
+                    } catch (e) {}
+                    window._suppressLanPush = false;
+                    if (isStrictAdminSession() && typeof renderDataManageTab === "function") {
+                        renderDataManageTab();
+                    }
+                }
+                return true;
+            }
+        } else if (readRes.status === "empty" && isStrictAdminSession() && Object.keys(state.teacherPasswords || {}).length > 0) {
+            await window.pushPasswordsFastChannel();
+            return true;
+        }
+        return false;
+    } catch (e) {
+        window._suppressLanPush = false;
+        return false;
+    }
 };
 
 // ============================================================================
@@ -18753,6 +18995,7 @@ async function pullStateFromCloudServer(isInitial, silent) {
         // 1. Always pull lightweight fast-lane channels first (~2-15KB single requests)
         const fastOk = await window.pullLeaveAppsFastChannel(!isInitial);
         await window.pullSubjHeadFastChannel();
+        if (typeof window.pullPasswordsFastChannel === "function") await window.pullPasswordsFastChannel();
 
         // 2. Pull main 5-shard cloud state
         const cloudRes = await fetchZeroConfigCloudStateWithStatus();
@@ -18767,13 +19010,12 @@ async function pullStateFromCloudServer(isInitial, silent) {
 
         if (cloudRes.status === "empty") {
             setCloudStatusBadge(true, true);
-            if (hasMeaningfulLocalData()) {
+            if (isStrictAdminSession() && hasMeaningfulAdminData()) {
                 await pushStateToCloudServer(true);
             }
         } else if (cloudRes.status === "corrupt_data") {
             // Auto-heal torn cloud shards immediately if this is the Admin's computer with intact local data
-            const isAdminSession = Boolean(window.currentUserSession && window.currentUserSession.loggedIn && window.currentUserSession.role === "admin");
-            if (isAdminSession && hasMeaningfulAdminData()) {
+            if (isStrictAdminSession() && hasMeaningfulAdminData()) {
                 await pushStateToCloudServer(true);
             }
         } else if (!fastOk) {
@@ -18892,9 +19134,10 @@ function startCloudPollTimer() {
                 // 1. Always pull lightweight fast-lane channels (~2-15KB), NEVER blocked by hasPendingLocalAdminWrite!
                 await window.pullLeaveAppsFastChannel(true);
                 await window.pullSubjHeadFastChannel();
+                if (typeof window.pullPasswordsFastChannel === "function") await window.pullPasswordsFastChannel();
 
-                // 2. Flush any stuck pending local admin write so polling never freezes
-                if (hasPendingLocalAdminWrite && !cloudSyncInProgress && !cloudSyncTimer) {
+                // 2. Flush any stuck pending local admin write (strictly admin only!) so polling never freezes
+                if (isStrictAdminSession() && hasPendingLocalAdminWrite && !cloudSyncInProgress && !cloudSyncTimer) {
                     await pushStateToCloudServer(true);
                 } else if (!cloudSyncInProgress && !cloudSyncTimer && (!isAdminRole || cloudPollTickCount % 3 === 0)) {
                     // Pull main 5-shard schedule/records state every ~25s
@@ -18918,7 +19161,7 @@ window.initLanSyncEngine = async function() {
         if (!document.hidden) {
             window.pullLeaveAppsFastChannel(true);
             if (!cloudSyncInProgress && !cloudSyncTimer) {
-                if (hasPendingLocalAdminWrite) {
+                if (isStrictAdminSession() && hasPendingLocalAdminWrite) {
                     pushStateToCloudServer(true);
                 } else {
                     pullStateFromCloudServer(false, true);
@@ -19398,7 +19641,8 @@ window.switchAuthLoginRole = function(role) {
 window.submitTeacherLogin = function() {
     const selEl = document.getElementById("authTeacherSelect");
     const pwdEl = document.getElementById("authTeacherPasswordInput");
-    const teacherName = (selEl?.value || "").trim();
+    const rawSelectedName = (selEl?.value || "").trim();
+    const teacherName = resolveExistingTeacherCanonicalName(rawSelectedName, TEACHERS_DATA);
     const inputPwd = (pwdEl?.value || "").trim();
 
     if (!teacherName || !TEACHERS_DATA[teacherName]) {
@@ -19432,8 +19676,18 @@ window.submitTeacherLogin = function() {
     if (overlay) overlay.style.display = "none";
 
     tpLastLoadedTeacher = "";
+    tpLastLoadedScheduleSig = "";
     applyRoleUI(true);
     showToast(`🎉 欢迎您，${teacherName} 老师！已进入个人工作台 | Welcome, Teacher ${teacherName}!`);
+
+    // Immediately pull the latest cloud timetable upon login so any recent Admin timetable update appears right away!
+    if (typeof pullStateFromCloudServer === "function") {
+        pullStateFromCloudServer(false, true).then(() => {
+            if (typeof renderTeacherPortalAll === "function") {
+                renderTeacherPortalAll(true);
+            }
+        }).catch(() => {});
+    }
 };
 
 window.submitAdminLogin = function() {
@@ -19642,13 +19896,13 @@ function applyRoleUI(switchDefaultTab) {
 
 function getActivePortalTeacherName() {
     if (window.currentUserSession.loggedIn && window.currentUserSession.role === "teacher") {
-        return window.currentUserSession.teacherName;
+        return resolveExistingTeacherCanonicalName(window.currentUserSession.teacherName, TEACHERS_DATA);
     }
     if (!tpAdminPreviewTeacher) {
         const names = Object.keys(TEACHERS_DATA).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
         tpAdminPreviewTeacher = names[0] || "";
     }
-    return tpAdminPreviewTeacher;
+    return resolveExistingTeacherCanonicalName(tpAdminPreviewTeacher, TEACHERS_DATA);
 }
 
 window.onAdminSwitchPreviewTeacher = function(newTeacherName) {
@@ -20594,6 +20848,24 @@ window.handleClassScheduleUpload = async function(e) {
     }
 };
 
+let lastTpTimetableCloudCheckAt = 0;
+
+window.manualRefreshTeacherTimetable = async function() {
+    showToast("⏳ 正在从云端同步最新课表... | Syncing latest timetable from cloud...");
+    if (typeof pullStateFromCloudServer === "function") {
+        const ok = await pullStateFromCloudServer(false, true);
+        tpLastLoadedScheduleSig = "";
+        renderTeacherPortalAll(false);
+        if (ok) {
+            showToast("✅ 已同步并刷新最新个人课表！ | Latest timetable synced & updated!");
+        } else {
+            showToast("⚠️ 云端暂时繁忙，已刷新本地缓存课表 | Cloud busy, refreshed local timetable");
+        }
+    } else {
+        renderTeacherPortalAll(false);
+    }
+};
+
 // Teacher Portal Sub-Tab Navigation
 window.switchTeacherPortalSubTab = function(targetPanelId) {
     const teacherName = getActivePortalTeacherName();
@@ -20620,6 +20892,15 @@ window.switchTeacherPortalSubTab = function(targetPanelId) {
     if (targetPanelId === "tp-panel-schedule") renderTeacherPortalSchedule();
     if (targetPanelId === "tp-panel-class-timetable") renderTeacherPortalClassTimetable();
     if (targetPanelId === "tp-panel-subject-head") renderTeacherPortalSubjectHead();
+
+    // Auto-pull latest cloud timetable silently whenever teacher switches to a timetable view (throttled to 6s)
+    if ((targetPanelId === "tp-panel-schedule" || targetPanelId === "tp-panel-class-timetable" || targetPanelId === "tp-panel-subject-head") &&
+        (Date.now() - lastTpTimetableCloudCheckAt > 6000) &&
+        !cloudSyncInProgress &&
+        typeof pullStateFromCloudServer === "function") {
+        lastTpTimetableCloudCheckAt = Date.now();
+        pullStateFromCloudServer(false, true).catch(() => {});
+    }
 };
 
 window.setTpSubjectHeadMode = function(mode, targetTeacherOpt) {
@@ -21138,6 +21419,8 @@ window.renderTeacherPortalClassTimetable = function(selectedClass) {
     container.innerHTML = headerBanner + tablesHtml;
 };
 
+let tpLastLoadedScheduleSig = "";
+
 window.renderTeacherPortalAll = function(keepCurrentDraft) {
     const teacherName = getActivePortalTeacherName();
     const t = TEACHERS_DATA[teacherName];
@@ -21232,8 +21515,10 @@ window.renderTeacherPortalAll = function(keepCurrentDraft) {
         tpDateEl.value = state.selectedDate;
     }
     const currDate = tpDateEl ? tpDateEl.value : state.selectedDate;
+    const currScheduleSig = JSON.stringify((t && t.schedule) || {}) + "|" + String((t && t.weeklyTotal) || 0) + "|" + hrClasses.join(",");
 
-    if (!keepCurrentDraft || currDate !== tpLastLoadedDate || teacherName !== tpLastLoadedTeacher) {
+    if (!keepCurrentDraft || currDate !== tpLastLoadedDate || teacherName !== tpLastLoadedTeacher || currScheduleSig !== tpLastLoadedScheduleSig) {
+        tpLastLoadedScheduleSig = currScheduleSig;
         rebuildTpDraftPeriodsForDate(teacherName, currDate);
     }
     renderTpLeavePeriodsChecklist();

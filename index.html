@@ -2671,7 +2671,7 @@ body {
                 </button>
                 <div id="headerSystemVersionBadge" class="admin-only-nav" title="当前系统打包更新版本（日期 / 24小时制时间）" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(15, 23, 42, 0.35); border: 1px solid rgba(255, 255, 255, 0.28); color: #e0f2fe; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 8px; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">
                     <span>🕒 版本</span>
-                    <span id="headerSystemVersionText">2026/12/28 20:01</span>
+                    <span id="headerSystemVersionText">2026/12/30 13:29</span>
                 </div>
             </div>
         </div>
@@ -2686,7 +2686,7 @@ body {
             <button class="nav-tab admin-only-nav" data-target="tab-timetable">📅 教师课表查询与编修</button>
             <button class="nav-tab admin-only-nav" data-target="tab-homeroom">🏫 各班班主任设定与查询</button>
             <button class="nav-tab admin-only-nav" data-target="tab-report">💰 每月请款与请假报表</button>
-            <button class="nav-tab admin-only-nav" data-target="tab-settings">⚙️ 老师增删、密码、课表与顶限设定</button>
+            <button class="nav-tab admin-only-nav" data-target="tab-settings">⚙️ 教师设定</button>
             <button class="nav-tab principal-only-nav" id="navTabPrincipalPortal" data-target="tab-principal" style="display:none;">🎓 个别教师全年请假记录</button>
             <button class="nav-tab principal-only-nav" id="navTabPrincipalAllPortal" data-target="tab-principal-all" style="display:none;">📊 全体教师请假记录</button>
         </nav>
@@ -3835,6 +3835,10 @@ body {
                                 <input type="text" id="newTeacherSubjects" class="form-input form-input-sm" style="width:170px;" placeholder="如：华文/历史">
                             </div>
                             <div class="control-group">
+                                <label for="newTeacherSubjectHead">🎖️ 科主任职称 (选填)</label>
+                                <select id="newTeacherSubjectHead" class="form-select form-input-sm" style="width:155px;"><option value="">-- 无 / 非科主任 --</option></select>
+                            </div>
+                            <div class="control-group">
                                 <label for="newTeacherClasses">🏫 任教班级 (选填，用逗号分隔)</label>
                                 <input type="text" id="newTeacherClasses" class="form-input form-input-sm" style="width:170px;" placeholder="如：J1S, J2C">
                             </div>
@@ -3986,13 +3990,53 @@ body {
                 </div>
             </div>
 
+            <!-- Subject Head Role & Covered Subjects Management Card -->
+            <div id="subjectHeadRolesManageCard" class="panel-card" style="margin-top: 20px; border-left: 4px solid #f59e0b;">
+                <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <h3>🎖️ 科主任职务与涵盖科目设定（可新增科主任职务，自动同步至下方教师选单）</h3>
+                    <span id="subjectHeadRolesCountBadge" class="badge badge-warning" style="font-size:12.5px; padding:4px 10px;">共 9 项职务</span>
+                </div>
+                <div class="panel-body" style="padding: 16px;">
+                    <p class="text-secondary" style="margin:0 0 12px 0; font-size:13px; line-height:1.6;">
+                        系统已预设 9 项标准科主任职务及对应涵盖科目。若需新增其他科主任职务（例如：<code>华文主任</code> ➔ 涵盖 <code>华文</code>），在下方填写后点击<strong>「➕ 新增科主任职务」</strong>即可自动加入下方全体教师的「科主任职称」下拉选单！
+                    </p>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px; margin-bottom:14px;">
+                        <div class="control-group" style="min-width:170px;">
+                            <label for="newSubjHeadRoleTitleInput">🎖️ 科主任职务名称 *</label>
+                            <input type="text" id="newSubjHeadRoleTitleInput" class="form-input form-input-sm" placeholder="如：华文主任">
+                        </div>
+                        <div class="control-group" style="flex:1; min-width:240px;">
+                            <label for="newSubjHeadRoleSubjectsInput">📚 涵盖科目 (多个科目请用 、 或 / 或 , 分隔) *</label>
+                            <input type="text" id="newSubjHeadRoleSubjectsInput" class="form-input form-input-sm" placeholder="如：华文（或多科如：科学、生物、物理、化学）">
+                        </div>
+                        <div class="control-group">
+                            <button type="button" class="btn btn-primary btn-sm" style="background:#d97706; border-color:#d97706; font-weight:700;" onclick="addSubjectHeadRoleDefinition()">➕ 新增科主任职务</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table" style="width:100%;">
+                            <thead>
+                                <tr>
+                                    <th style="width:55px;">序号</th>
+                                    <th style="width:180px;">科主任职务名称</th>
+                                    <th>涵盖科目（可直接修改，多个科目用 、 或 , 分隔，失焦自动保存）</th>
+                                    <th style="width:150px;">匹配科任人数</th>
+                                    <th style="width:100px;">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="subjectHeadRolesTbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
             <!-- Individual Teacher Weekly Limit, Email, Password & Add/Delete Table -->
             <div class="panel-card" style="margin-top: 20px;">
                 <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <h3>👩‍🏫 全体科任老师名册、【个人登录密码】、【每周顶限】、【Email】与【排课管理】（共 <span id="totalTeacherCountLabel">0</span> 位老师）</h3>
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                         <button type="button" class="btn btn-outline-primary btn-sm" onclick="batchResetAllTeacherPasswordsPrompt()">🔑 批量设/重置全体老师初始密码</button>
-                        <input type="text" id="settingsTeacherSearchInput" class="form-input form-input-sm" style="width:240px;" placeholder="🔍 搜索老师姓名、科目或 Email...">
+                        <input type="text" id="settingsTeacherSearchInput" class="form-input form-input-sm" style="width:265px;" placeholder="🔍 搜索老师姓名、科目、科主任职称或 Email...">
                     </div>
                 </div>
                 <div class="table-responsive">
@@ -4002,6 +4046,7 @@ body {
                                 <th style="width:45px;">序号</th>
                                 <th>老师姓名 (可直接修改)</th>
                                 <th>任教科目 (可直接修改)</th>
+                                <th style="min-width:150px;">🎖️ 科主任职称 (选填)</th>
                                 <th style="min-width:195px;">🙋 代课资格 &amp; 职务性质</th>
                                 <th>原课表每周节数</th>
                                 <th>每周课节顶限 (可单独修改)</th>
@@ -4043,6 +4088,7 @@ body {
                         <h2>
                             <span>👨‍🏫 欢迎您，Welcome, <span id="tpHeroTeacherName">未选择老师</span> 老师 (Teacher)</span>
                             <span id="tpHeroHomeroomBadge" class="badge badge-warning" style="font-size:12px;"></span>
+                            <span id="tpHeroSubjectHeadBadge" class="badge" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #fcd34d; font-size:12px; font-weight:800;"></span>
                         </h2>
                         <div class="tp-hero-meta">
                             <span>📚 任教科目 / Subjects：<strong id="tpHeroSubjects">-</strong></span>
@@ -4087,6 +4133,9 @@ body {
                 </button>
                 <button type="button" class="tp-nav-btn" id="tpNavBtnClassTimetable" data-tptarget="tp-panel-class-timetable" style="display:none;" onclick="switchTeacherPortalSubTab('tp-panel-class-timetable')">
                     🏫 本班课表 / Class Timetable
+                </button>
+                <button type="button" class="tp-nav-btn" id="tpNavBtnSubjectHead" data-tptarget="tp-panel-subject-head" style="display:none;" onclick="switchTeacherPortalSubTab('tp-panel-subject-head')">
+                    🎖️ 科任课表与观课 / Dept &amp; Observation
                 </button>
             </div>
 
@@ -4244,6 +4293,19 @@ body {
                         </div>
                     </div>
                     <div id="tpClassTimetableContainer" class="panel-body" style="padding:16px; overflow-x:auto;"></div>
+                </div>
+            </div>
+
+            <!-- Sub-Panel 6: Subject Head Department Timetables & Observation Comparison (仅科主任可见 / Subject Head Only) -->
+            <div id="tp-panel-subject-head" class="tp-subpanel">
+                <div class="panel-card">
+                    <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <h3>🎖️ 本科科任课表查阅与观课评课防冲堂比照 / Dept Timetables &amp; Lesson Observation Planner <span style="font-size:12px; color:#b45309; font-weight:700;">(仅科主任可见 / Subject Head Only)</span></h3>
+                            <p class="text-muted text-sm" style="margin:2px 0 0 0;">自动汇总本科全体科任老师课表，并将您的课表与被选科任课表逐节比对，标出无冲堂可观课时段 | View all department teachers' timetables and compare with yours to schedule conflict-free classroom observations.</p>
+                        </div>
+                    </div>
+                    <div id="tpSubjectHeadContainer" class="panel-body" style="padding:16px; overflow-x:auto;"></div>
                 </div>
             </div>
         </section>
@@ -5029,6 +5091,8 @@ const STORAGE_KEY_TEACHER_NO_SUB = "school_sub_teacher_nosub_v1";
 const STORAGE_KEY_TEACHER_EMPLOYMENT = "school_sub_teacher_employment_v1";
 const STORAGE_KEY_ADMIN_ACCOUNTS = "school_sub_admin_accounts_v1";
 const STORAGE_KEY_CLASS_SCHEDULES = "school_sub_class_schedules_v1";
+const STORAGE_KEY_TEACHER_SUBJECT_HEAD = "school_sub_teacher_subjhead_v1";
+const STORAGE_KEY_SUBJECT_HEAD_ROLES = "school_sub_subjhead_roles_v1";
 
 const DEFAULT_TEACHER_PASSWORD = "1234";
 const DEFAULT_ADMIN_ACCOUNTS = {
@@ -5050,7 +5114,7 @@ const PRINCIPAL_PAGE_PASSWORD = "xiaozhang123";
 const PROTECTED_NAV_TABS = {
     "tab-homeroom": "各班班主任设定与查询",
     "tab-report": "每月请款与请假报表",
-    "tab-settings": "老师增删、密码、课表与顶限设定",
+    "tab-settings": "教师设定",
     "tab-timetable": "教师课表查询与编修",
     "tab-leave-approval": "教师请假申请审批中心"
 };
@@ -5139,6 +5203,8 @@ let state = {
     teacherEmployment: {}, // teacherName -> { type: 'full_time' | 'part_time', ratePerPeriod: number }
     adminAccounts: {}, // username -> { password: string, displayName: string }
     classSchedules: {}, // className -> { className, schedule: { 1: {}, ... }, weeklyPeriods: number }
+    teacherSubjectHead: {}, // teacherName -> subject head title string (e.g. "科学主任", "英文主任")
+    subjectHeadRoles: [], // [{ title: string, subjects: string[] }]
     leaveApplications: [], // [{ id, teacher, date, dayOfWeek, dayName, leaveType, leaveScope, reason, classNote, periods: [{ periodKey, periodLabel, periodTime, subject, className }], status: 'pending' | 'dispatched' | 'rejected', adminNote, createdAt, updatedAt }]
     homeroomMap: {}, // className -> teacherName (e.g. "J1S": "心怡")
     classList: [], // ordered array of school class names (editable/renamable)
@@ -5176,6 +5242,10 @@ function loadState() {
         if (savedAdminAccounts) state.adminAccounts = JSON.parse(savedAdminAccounts);
         const savedClassSchedules = localStorage.getItem(STORAGE_KEY_CLASS_SCHEDULES);
         if (savedClassSchedules) state.classSchedules = JSON.parse(savedClassSchedules);
+        const savedSubjectHead = localStorage.getItem(STORAGE_KEY_TEACHER_SUBJECT_HEAD);
+        if (savedSubjectHead) state.teacherSubjectHead = JSON.parse(savedSubjectHead);
+        const savedSubjHeadRoles = localStorage.getItem(STORAGE_KEY_SUBJECT_HEAD_ROLES);
+        if (savedSubjHeadRoles) state.subjectHeadRoles = JSON.parse(savedSubjHeadRoles);
         const savedLeaveApps = localStorage.getItem(STORAGE_KEY_LEAVE_APPLICATIONS);
         if (savedLeaveApps) state.leaveApplications = JSON.parse(savedLeaveApps);
         const savedHomeroom = localStorage.getItem(STORAGE_KEY_HOMEROOM);
@@ -5188,6 +5258,7 @@ function loadState() {
         console.error("Failed to load state:", e);
     }
     ensureDefaultAdminAccounts(false);
+    if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
     const d = new Date(state.selectedDate + "T00:00:00");
     let dow = d.getDay();
     if (dow === 0 || dow === 6) dow = 1;
@@ -5363,6 +5434,7 @@ async function initEnterpriseStorage() {
             if (idbAdminAccounts && Object.keys(idbAdminAccounts).length > Object.keys(state.adminAccounts || {}).length) {
                 state.adminAccounts = idbAdminAccounts;
                 ensureDefaultAdminAccounts(false);
+    if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
                 try { localStorage.setItem(STORAGE_KEY_ADMIN_ACCOUNTS, JSON.stringify(state.adminAccounts)); } catch (e) {}
                 restoredFromIdb = true;
             }
@@ -5373,6 +5445,21 @@ async function initEnterpriseStorage() {
                 try { localStorage.setItem(STORAGE_KEY_CLASS_SCHEDULES, JSON.stringify(state.classSchedules)); } catch (e) {}
                 restoredFromIdb = true;
             }
+
+            const idbSubjectHead = await idbGetKey(STORAGE_KEY_TEACHER_SUBJECT_HEAD);
+            if (idbSubjectHead && Object.keys(idbSubjectHead).length > Object.keys(state.teacherSubjectHead || {}).length) {
+                state.teacherSubjectHead = idbSubjectHead;
+                try { localStorage.setItem(STORAGE_KEY_TEACHER_SUBJECT_HEAD, JSON.stringify(state.teacherSubjectHead)); } catch (e) {}
+                restoredFromIdb = true;
+            }
+
+            const idbSubjHeadRoles = await idbGetKey(STORAGE_KEY_SUBJECT_HEAD_ROLES);
+            if (Array.isArray(idbSubjHeadRoles) && idbSubjHeadRoles.length > 0 && !localStorage.getItem(STORAGE_KEY_SUBJECT_HEAD_ROLES)) {
+                state.subjectHeadRoles = idbSubjHeadRoles;
+                try { localStorage.setItem(STORAGE_KEY_SUBJECT_HEAD_ROLES, JSON.stringify(state.subjectHeadRoles)); } catch (e) {}
+                restoredFromIdb = true;
+            }
+            if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
 
             const idbHome = await idbGetKey(STORAGE_KEY_HOMEROOM);
             if (idbHome && Object.keys(idbHome).length > Object.keys(state.homeroomMap || {}).length) {
@@ -9634,7 +9721,7 @@ function renderPartTimePanel(monthStr) {
 
     const rows = getMonthlyPartTimeRows(monthStr);
     if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">尚未在「⚙️ 老师增删、密码、课表与顶限设定」中勾选任何「兼职」老师</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">尚未在「⚙️ 教师设定」中勾选任何「兼职」老师</td></tr>`;
         return;
     }
 
@@ -11782,6 +11869,7 @@ function addNewTeacher() {
     const weeklyEl = document.getElementById("newTeacherWeeklyTotal");
     const limitEl = document.getElementById("newTeacherMaxLimit");
     const emailEl = document.getElementById("newTeacherEmail");
+    const subjHeadEl = document.getElementById("newTeacherSubjectHead");
 
     const name = (nameEl?.value || "").trim();
     if (!name) {
@@ -11824,6 +11912,11 @@ function addNewTeacher() {
     if (email) {
         state.teacherEmails[name] = email;
     }
+    const newSubjHeadTitle = (subjHeadEl?.value || "").trim();
+    if (!state.teacherSubjectHead) state.teacherSubjectHead = {};
+    if (newSubjHeadTitle) {
+        state.teacherSubjectHead[name] = newSubjHeadTitle;
+    }
 
     const canSubNoRadio = document.getElementById("newTeacherCanSubNo");
     const isNoSubSelected = Boolean(canSubNoRadio && canSubNoRadio.checked);
@@ -11856,9 +11949,11 @@ function addNewTeacher() {
     saveTeacherEmails();
     saveTeacherNoSub();
     saveTeacherEmployment();
+    if (typeof saveTeacherSubjectHead === "function") saveTeacherSubjectHead();
 
     if (nameEl) nameEl.value = "";
     if (subjEl) subjEl.value = "";
+    if (subjHeadEl) subjHeadEl.value = "";
     if (clsEl) clsEl.value = "";
     if (weeklyEl) weeklyEl.value = "0";
     if (emailEl) emailEl.value = "";
@@ -11897,6 +11992,7 @@ window.deleteTeacherFromSystem = function(teacherName) {
     if (state.teacherPasswords) delete state.teacherPasswords[teacherName];
     if (state.teacherNoSub) delete state.teacherNoSub[teacherName];
     if (state.teacherEmployment) delete state.teacherEmployment[teacherName];
+    if (state.teacherSubjectHead) delete state.teacherSubjectHead[teacherName];
 
     Object.keys(state.homeroomMap).forEach(cls => {
         if (state.homeroomMap[cls] === teacherName) {
@@ -11914,6 +12010,7 @@ window.deleteTeacherFromSystem = function(teacherName) {
     saveTeacherPasswords();
     saveTeacherNoSub();
     saveTeacherEmployment();
+    if (typeof saveTeacherSubjectHead === "function") saveTeacherSubjectHead();
     saveHomeroomMap();
 
     populateTeacherSelects();
@@ -11965,6 +12062,11 @@ window.renameTeacherInSystem = function(oldName, newNameRaw) {
         state.teacherNoSub[newName] = state.teacherNoSub[oldName];
         delete state.teacherNoSub[oldName];
         saveTeacherNoSub();
+    }
+    if (state.teacherSubjectHead && state.teacherSubjectHead[oldName] !== undefined) {
+        state.teacherSubjectHead[newName] = state.teacherSubjectHead[oldName];
+        delete state.teacherSubjectHead[oldName];
+        if (typeof saveTeacherSubjectHead === "function") saveTeacherSubjectHead();
     }
     if (Array.isArray(state.leaveApplications)) {
         state.leaveApplications.forEach(app => {
@@ -12062,6 +12164,8 @@ window.updateTeacherBaseWeekly = function(teacherName, valStr) {
 function renderDataManageTab() {
     if (typeof renderAdminAccountsTable === "function") renderAdminAccountsTable();
     if (typeof renderClassScheduleStatusBadge === "function") renderClassScheduleStatusBadge();
+    if (typeof renderSubjectHeadRolesManageTable === "function") renderSubjectHeadRolesManageTable();
+    if (typeof populateNewTeacherSubjectHeadSelect === "function") populateNewTeacherSubjectHeadSelect();
     if (sanitizeAllTeacherSubjects(TEACHERS_DATA)) {
         try { localStorage.setItem(STORAGE_KEY_CUSTOM_SCHEDULE, JSON.stringify(TEACHERS_DATA)); } catch (e) {}
         if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_CUSTOM_SCHEDULE, TEACHERS_DATA);
@@ -12082,8 +12186,10 @@ function renderDataManageTab() {
         if (!searchVal) return true;
         const t = TEACHERS_DATA[name];
         const em = getTeacherEmail(name).toLowerCase();
+        const shTitle = (typeof getTeacherSubjectHeadTitle === "function" ? getTeacherSubjectHeadTitle(name) : "").toLowerCase();
         return name.toLowerCase().includes(searchVal) ||
                t.subjects.some(s => s.toLowerCase().includes(searchVal)) ||
+               shTitle.includes(searchVal) ||
                em.includes(searchVal);
     });
 
@@ -12100,6 +12206,9 @@ function renderDataManageTab() {
         const isPartTime = empInfo.type === "part_time";
         const isCustom = state.teacherLimits && state.teacherLimits[name] !== undefined && state.teacherLimits[name] !== "";
         const diff = limitVal - baseW;
+        const headTitleVal = typeof getTeacherSubjectHeadTitle === "function" ? getTeacherSubjectHeadTitle(name) : "";
+        const headEscAttr = String(headTitleVal || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+        const headDeptInfo = headTitleVal && typeof getSubjectHeadDepartmentInfo === "function" ? getSubjectHeadDepartmentInfo(name) : null;
 
         return `
             <tr style="${noSub ? 'background:#fffafa;' : ''}">
@@ -12116,6 +12225,19 @@ function renderDataManageTab() {
                     <input type="text" class="form-input form-input-sm" style="width:130px;"
                         value="${t.subjects.join("/")}" placeholder="如：华文/历史"
                         onchange="updateTeacherSubjects('${name}', this.value)">
+                </td>
+                <td>
+                    <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+                        <select class="form-select form-input-sm"
+                            style="width:140px; font-weight:${headTitleVal ? '700' : '400'}; border-color:${headTitleVal ? '#f59e0b' : '#cbd5e1'}; background:${headTitleVal ? '#fffbeb' : '#ffffff'}; color:${headTitleVal ? '#92400e' : '#0f172a'};"
+                            title="选择科主任职称后，该老师登录后即可按科目个别点选科任老师课表并进行观课防冲堂比照"
+                            onchange="updateTeacherSubjectHead('${name}', this.value)">
+                            ${typeof buildSubjectHeadOptionsHtml === "function" ? buildSubjectHeadOptionsHtml(headTitleVal) : `<option value="">-- 无 --</option>`}
+                        </select>
+                        ${headTitleVal && headDeptInfo
+                            ? `<span style="font-size:11px; font-weight:700; color:#b45309; background:#fef3c7; border:1px solid #fde68a; border-radius:5px; padding:1px 6px;">🎖️ 管辖 ${headDeptInfo.deptTeachers.length} 位科任</span>`
+                            : ""}
+                    </div>
                 </td>
                 <td>
                     <div style="display:flex; flex-direction:column; gap:5px; align-items:flex-start;">
@@ -13554,6 +13676,8 @@ function buildFullBackupObject(customLabel) {
         teacherPasswords: state.teacherPasswords || {},
         adminAccounts: state.adminAccounts || {},
         classSchedules: state.classSchedules || {},
+        teacherSubjectHead: state.teacherSubjectHead || {},
+        subjectHeadRoles: state.subjectHeadRoles || [],
         teacherNoSub: state.teacherNoSub || {},
         teacherEmployment: state.teacherEmployment || {},
         teacherLimits: state.teacherLimits || {},
@@ -13794,6 +13918,7 @@ function applyBackupObjectToSystem(data, mode) {
             ? { ...data.adminAccounts, ...(state.adminAccounts || {}) }
             : data.adminAccounts;
         ensureDefaultAdminAccounts(false);
+    if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
         saveAdminAccounts(true);
     }
 
@@ -13802,6 +13927,19 @@ function applyBackupObjectToSystem(data, mode) {
             ? { ...(state.classSchedules || {}), ...data.classSchedules }
             : data.classSchedules;
         saveClassSchedules(true);
+    }
+
+    if (data.teacherSubjectHead && typeof data.teacherSubjectHead === "object") {
+        state.teacherSubjectHead = isMerge
+            ? { ...(state.teacherSubjectHead || {}), ...data.teacherSubjectHead }
+            : data.teacherSubjectHead;
+        if (typeof saveTeacherSubjectHead === "function") saveTeacherSubjectHead(true);
+    }
+
+    if (Array.isArray(data.subjectHeadRoles) && data.subjectHeadRoles.length > 0) {
+        state.subjectHeadRoles = data.subjectHeadRoles;
+        if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
+        if (typeof saveSubjectHeadRoles === "function") saveSubjectHeadRoles(true);
     }
 
     if (data.teacherNoSub && typeof data.teacherNoSub === "object") {
@@ -17645,6 +17783,8 @@ function buildLanSyncPayload(timestampOverride) {
         teacherPasswords: state.teacherPasswords || {},
         adminAccounts: state.adminAccounts || {},
         classSchedules: state.classSchedules || {},
+        teacherSubjectHead: state.teacherSubjectHead || {},
+        subjectHeadRoles: state.subjectHeadRoles || [],
         teacherNoSub: state.teacherNoSub || {},
         teacherEmployment: state.teacherEmployment || {},
         baseOverloadOverrides: typeof loadBaseOverloadOverrides === "function" ? loadBaseOverloadOverrides() : {},
@@ -17670,7 +17810,8 @@ function hasMeaningfulLocalData() {
         (state.teacherPasswords && Object.keys(state.teacherPasswords).length > 0) ||
         (state.teacherLimits && Object.keys(state.teacherLimits).length > 0) ||
         (state.teacherEmails && Object.keys(state.teacherEmails).length > 0) ||
-        (state.classSchedules && Object.keys(state.classSchedules).length > 0)
+        (state.classSchedules && Object.keys(state.classSchedules).length > 0) ||
+        (state.teacherSubjectHead && Object.keys(state.teacherSubjectHead).length > 0)
     );
 }
 
@@ -17686,6 +17827,7 @@ function hasMeaningfulAdminData() {
         (state.teacherNoSub && Object.keys(state.teacherNoSub).length > 0) ||
         (state.teacherEmployment && Object.keys(state.teacherEmployment).length > 0) ||
         (state.classSchedules && Object.keys(state.classSchedules).length > 0) ||
+        (state.teacherSubjectHead && Object.keys(state.teacherSubjectHead).length > 0) ||
         (lastLocalAdminWriteTimestamp > 0)
     );
 }
@@ -17761,7 +17903,7 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
             idbSaveKey(STORAGE_KEY_TEACHER_PASSWORDS, state.teacherPasswords);
         }
 
-        // 3b. Always pull classSchedules when local is empty or server is newer, so Form Teachers see timetables on all devices
+        // 3b. Always pull classSchedules & teacherSubjectHead when local is empty or server is newer
         if (serverData.classSchedules && typeof serverData.classSchedules === "object") {
             const recentlyEditedClsSched = (Date.now() - (lastLocalClassScheduleWriteAt || 0)) < 10000;
             const serverClsKeys = Object.keys(serverData.classSchedules);
@@ -17771,6 +17913,27 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
                 state.classSchedules = serverData.classSchedules;
                 try { localStorage.setItem(STORAGE_KEY_CLASS_SCHEDULES, JSON.stringify(state.classSchedules)); } catch (e) {}
                 idbSaveKey(STORAGE_KEY_CLASS_SCHEDULES, state.classSchedules);
+            }
+        }
+        if (serverData.teacherSubjectHead && typeof serverData.teacherSubjectHead === "object") {
+            const recentlyEditedSubjHead = (Date.now() - (lastLocalSubjectHeadWriteAt || 0)) < 10000;
+            const srvKeys = Object.keys(serverData.teacherSubjectHead);
+            const locKeys = Object.keys(state.teacherSubjectHead || {});
+            const srvAdminTs = serverData.adminUpdatedAt || serverData.updatedAt || 0;
+            if (!recentlyEditedSubjHead && (shouldApplyAdminState || srvAdminTs >= lastLocalAdminWriteTimestamp || (locKeys.length === 0 && srvKeys.length > 0))) {
+                state.teacherSubjectHead = serverData.teacherSubjectHead;
+                try { localStorage.setItem(STORAGE_KEY_TEACHER_SUBJECT_HEAD, JSON.stringify(state.teacherSubjectHead)); } catch (e) {}
+                idbSaveKey(STORAGE_KEY_TEACHER_SUBJECT_HEAD, state.teacherSubjectHead);
+            }
+        }
+        if (Array.isArray(serverData.subjectHeadRoles) && serverData.subjectHeadRoles.length > 0) {
+            const recentlyEditedRoles = (Date.now() - (lastLocalSubjectHeadRolesWriteAt || 0)) < 10000;
+            const srvAdminTs = serverData.adminUpdatedAt || serverData.updatedAt || 0;
+            if (!recentlyEditedRoles && (shouldApplyAdminState || srvAdminTs >= lastLocalAdminWriteTimestamp || !localStorage.getItem(STORAGE_KEY_SUBJECT_HEAD_ROLES))) {
+                state.subjectHeadRoles = serverData.subjectHeadRoles;
+                if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
+                try { localStorage.setItem(STORAGE_KEY_SUBJECT_HEAD_ROLES, JSON.stringify(state.subjectHeadRoles)); } catch (e) {}
+                idbSaveKey(STORAGE_KEY_SUBJECT_HEAD_ROLES, state.subjectHeadRoles);
             }
         }
 
@@ -17865,6 +18028,7 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
                 if (!recentlyEditedAdminAcct) {
                     state.adminAccounts = serverData.adminAccounts;
                     ensureDefaultAdminAccounts(false);
+    if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
                     try { localStorage.setItem(STORAGE_KEY_ADMIN_ACCOUNTS, JSON.stringify(state.adminAccounts)); } catch (e) {}
                     idbSaveKey(STORAGE_KEY_ADMIN_ACCOUNTS, state.adminAccounts);
                 }
@@ -18114,10 +18278,15 @@ async function fetchZeroConfigCloudStateWithStatus() {
         if (readRes.status === "empty") return { status: "empty", data: null };
         if (readRes.status !== "ok" || !readRes.text) return { status: "error", data: null };
         const rawText = readRes.text;
-        const parsed = rawText.startsWith("{") ? JSON.parse(rawText) : JSON.parse(base64ToUtf8(rawText));
-        return { status: "ok", data: parsed };
+        try {
+            const parsed = rawText.startsWith("{") ? JSON.parse(rawText) : JSON.parse(base64ToUtf8(rawText));
+            return { status: "ok", data: parsed };
+        } catch (parseErr) {
+            console.warn("Cloud payload has torn shard JSON; marking as corrupt_data for admin self-healing:", parseErr);
+            return { status: "corrupt_data", data: null };
+        }
     } catch (e) {
-        console.warn("fetchZeroConfigCloudStateWithStatus parse error:", e);
+        console.warn("fetchZeroConfigCloudStateWithStatus network error:", e);
         return { status: "error", data: null };
     }
 }
@@ -18332,15 +18501,24 @@ async function pushStateToCloudServer(silent) {
         // 0. Pull fast-lane leave applications first so main cloud snapshot always includes every teacher's leave!
         await window.pullLeaveAppsFastChannel(false);
 
-        // 1. Read-Before-Write Merge with STRICT ABORT-ON-READ-ERROR GUARD!
+        // 1. Read-Before-Write Merge with STRICT ABORT-ON-NETWORK-ERROR GUARD + TORN-SHARD SELF-HEALING!
         const cloudRes = await fetchZeroConfigCloudStateWithStatus();
         if (cloudRes.status === "error") {
-            console.warn("Main cloud pre-write read failed; aborting push so existing cloud data is NEVER overwritten!");
+            console.warn("Main cloud pre-write read failed (network); aborting push so existing cloud data is NEVER overwritten!");
             setCloudStatusBadge(false, false);
             if (!silent) {
                 showToast("⚠️ 云端连接繁忙，已启动防覆盖保护，稍后将自动重试同步");
             }
             return false;
+        }
+        if (cloudRes.status === "corrupt_data") {
+            // Only allow an Admin browser with full meaningful local data to self-heal torn cloud shards!
+            const isAdminSession = Boolean(window.currentUserSession && window.currentUserSession.loggedIn && window.currentUserSession.role === "admin");
+            if (!isAdminSession || !hasMeaningfulAdminData()) {
+                console.warn("Cloud shards have torn seam; non-admin client skipping main DB write to wait for admin self-heal.");
+                return false;
+            }
+            console.info("Admin browser self-healing torn cloud shards from intact local database...");
         }
         if (cloudRes.status === "ok" && cloudRes.data && cloudRes.data.hasData) {
             mergeAndApplyCloudPayloadToLocal(cloudRes.data, true);
@@ -18443,6 +18621,12 @@ async function pullStateFromCloudServer(isInitial, silent) {
         if (cloudRes.status === "empty") {
             setCloudStatusBadge(true, true);
             if (hasMeaningfulLocalData()) {
+                await pushStateToCloudServer(true);
+            }
+        } else if (cloudRes.status === "corrupt_data") {
+            // Auto-heal torn cloud shards immediately if this is the Admin's computer with intact local data
+            const isAdminSession = Boolean(window.currentUserSession && window.currentUserSession.loggedIn && window.currentUserSession.role === "admin");
+            if (isAdminSession && hasMeaningfulAdminData()) {
                 await pushStateToCloudServer(true);
             }
         } else if (!fastOk) {
@@ -18678,6 +18862,7 @@ function ensureDefaultAdminAccounts(persistIfChanged) {
 
 function saveAdminAccounts(skipSync) {
     ensureDefaultAdminAccounts(false);
+    if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
     lastLocalAdminAccountWriteAt = Date.now();
     try { localStorage.setItem(STORAGE_KEY_ADMIN_ACCOUNTS, JSON.stringify(state.adminAccounts)); } catch (e) {}
     if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_ADMIN_ACCOUNTS, state.adminAccounts);
@@ -18689,6 +18874,7 @@ function saveAdminAccounts(skipSync) {
 
 function findAdminAccountEntry(rawUsername) {
     ensureDefaultAdminAccounts(false);
+    if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
     const input = (rawUsername || "").trim();
     if (!input) return null;
     if (state.adminAccounts[input]) {
@@ -18704,6 +18890,7 @@ function findAdminAccountEntry(rawUsername) {
 
 window.renderAdminAccountsTable = function() {
     ensureDefaultAdminAccounts(false);
+    if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
     const tbody = document.getElementById("adminAccountsTbody");
     const badge = document.getElementById("adminAccountsCountBadge");
     const usernames = Object.keys(state.adminAccounts || {});
@@ -18757,6 +18944,7 @@ window.renderAdminAccountsTable = function() {
 
 window.addAdminAccount = function() {
     ensureDefaultAdminAccounts(false);
+    if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
     const unameEl = document.getElementById("newAdminUsernameInput");
     const dispEl = document.getElementById("newAdminDisplayNameInput");
     const pwdEl = document.getElementById("newAdminPasswordInput");
@@ -18817,6 +19005,7 @@ window.updateAdminAccountPassword = function(username, newPassword) {
 
 window.deleteAdminAccount = function(username) {
     ensureDefaultAdminAccounts(false);
+    if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
     const keys = Object.keys(state.adminAccounts || {});
     if (keys.length <= 1) {
         alert("⚠️ 系统至少需要保留 1 个教务处管理员账号，无法删除！");
@@ -19353,6 +19542,360 @@ window.saveChangedPersonalPassword = function() {
 };
 
 let lastLocalClassScheduleWriteAt = 0;
+let lastLocalSubjectHeadWriteAt = 0;
+let lastLocalSubjectHeadRolesWriteAt = 0;
+let tpSubjHeadViewMode = "compare"; // 'compare' | 'single'
+let tpSubjHeadSelectedTeacher = "";
+
+const DEFAULT_SUBJECT_HEAD_ROLES = [
+    { title: "科学主任", subjects: ["科学", "生物", "物理", "化学"] },
+    { title: "商科主任", subjects: ["商业", "会计", "经济", "财商"] },
+    { title: "国文主任", subjects: ["BM", "lisan"] },
+    { title: "政考主任", subjects: ["moral", "math", "sce", "sej"] },
+    { title: "英文主任", subjects: ["BI", "oral"] },
+    { title: "美术主任", subjects: ["美术"] },
+    { title: "数学主任", subjects: ["数学", "高数"] },
+    { title: "地理主任", subjects: ["地理"] },
+    { title: "历史主任", subjects: ["历史"] }
+];
+
+function parseSubjectsListString(rawStr) {
+    return String(rawStr || "")
+        .split(/[、,，\/;；]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+}
+
+function ensureDefaultSubjectHeadRoles(persistIfChanged) {
+    let changed = false;
+    if (!Array.isArray(state.subjectHeadRoles) || state.subjectHeadRoles.length === 0) {
+        state.subjectHeadRoles = DEFAULT_SUBJECT_HEAD_ROLES.map(r => ({
+            title: r.title,
+            subjects: r.subjects.slice()
+        }));
+        changed = true;
+    } else {
+        // Clean invalid entries and auto-migrate legacy "理科主任" -> "科学主任"
+        state.subjectHeadRoles = state.subjectHeadRoles
+            .filter(r => r && typeof r.title === "string" && r.title.trim())
+            .map(r => {
+                const t = r.title.trim() === "理科主任" ? "科学主任" : r.title.trim();
+                if (t !== r.title) changed = true;
+                return {
+                    title: t,
+                    subjects: Array.isArray(r.subjects) ? r.subjects.map(s => String(s || "").trim()).filter(Boolean) : parseSubjectsListString(r.subjects)
+                };
+            });
+    }
+
+    // Auto-migrate any teacher previously set to "理科主任" -> "科学主任"
+    if (state.teacherSubjectHead && typeof state.teacherSubjectHead === "object") {
+        Object.keys(state.teacherSubjectHead).forEach(tName => {
+            if (state.teacherSubjectHead[tName] === "理科主任") {
+                state.teacherSubjectHead[tName] = "科学主任";
+                try { localStorage.setItem(STORAGE_KEY_TEACHER_SUBJECT_HEAD, JSON.stringify(state.teacherSubjectHead)); } catch (e) {}
+            }
+        });
+    }
+
+    if (changed && persistIfChanged) {
+        try { localStorage.setItem(STORAGE_KEY_SUBJECT_HEAD_ROLES, JSON.stringify(state.subjectHeadRoles)); } catch (e) {}
+        if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_SUBJECT_HEAD_ROLES, state.subjectHeadRoles);
+    }
+    return state.subjectHeadRoles;
+}
+
+function saveSubjectHeadRoles(skipSync) {
+    ensureDefaultSubjectHeadRoles(false);
+    lastLocalSubjectHeadRolesWriteAt = Date.now();
+    try { localStorage.setItem(STORAGE_KEY_SUBJECT_HEAD_ROLES, JSON.stringify(state.subjectHeadRoles || [])); } catch (e) {}
+    if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_SUBJECT_HEAD_ROLES, state.subjectHeadRoles || []);
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
+    if (!skipSync && typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleLanSyncPush === "function") {
+        window.scheduleLanSyncPush();
+    }
+}
+
+function buildSubjectHeadOptionsHtml(selectedTitle) {
+    ensureDefaultSubjectHeadRoles(false);
+    const esc = (s) => String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const cur = String(selectedTitle || "").trim();
+    const roles = state.subjectHeadRoles || [];
+    const existsInList = !cur || roles.some(r => r.title === cur);
+
+    let html = `<option value="" ${!cur ? "selected" : ""}>-- 无 --</option>`;
+    roles.forEach(r => {
+        html += `<option value="${esc(r.title)}" ${r.title === cur ? "selected" : ""}>${esc(r.title)}</option>`;
+    });
+    if (cur && !existsInList) {
+        html += `<option value="${esc(cur)}" selected>${esc(cur)} (未在选单)</option>`;
+    }
+    return html;
+}
+
+function populateNewTeacherSubjectHeadSelect() {
+    const sel = document.getElementById("newTeacherSubjectHead");
+    if (!sel) return;
+    const prev = sel.value || "";
+    sel.innerHTML = buildSubjectHeadOptionsHtml(prev).replace(">-- 无 --<", ">-- 无 / 非科主任 --<");
+}
+
+window.renderSubjectHeadRolesManageTable = function() {
+    ensureDefaultSubjectHeadRoles(false);
+    const tbody = document.getElementById("subjectHeadRolesTbody");
+    const badge = document.getElementById("subjectHeadRolesCountBadge");
+    const roles = state.subjectHeadRoles || [];
+    if (badge) badge.textContent = `共 ${roles.length} 项职务`;
+    if (!tbody) return;
+
+    const esc = (s) => String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const escJs = (s) => String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
+    tbody.innerHTML = roles.map((role, idx) => {
+        const matchedTeachers = findTeachersMatchingRoleSubjects(role.subjects || []);
+        return `
+            <tr>
+                <td style="text-align:center; font-weight:700;">${idx + 1}</td>
+                <td><strong style="color:#92400e; font-size:13.5px;">🎖️ ${esc(role.title)}</strong></td>
+                <td>
+                    <input type="text" class="form-input form-input-sm" style="width:100%; min-width:220px;"
+                        value="${esc((role.subjects || []).join("、"))}"
+                        placeholder="输入涵盖科目，用 、 或 , 分隔"
+                        onchange="updateSubjectHeadRoleSubjects('${escJs(role.title)}', this.value)">
+                </td>
+                <td>
+                    <span class="badge ${matchedTeachers.length > 0 ? "badge-success" : "badge-secondary"}" style="font-size:12px;">
+                        匹配 ${matchedTeachers.length} 位科任
+                    </span>
+                </td>
+                <td>
+                    <button type="button" class="btn-icon-danger" title="删除此科主任职务选项"
+                        onclick="deleteSubjectHeadRoleDefinition('${escJs(role.title)}')">🗑️ 删除</button>
+                </td>
+            </tr>
+        `;
+    }).join("");
+};
+
+window.addSubjectHeadRoleDefinition = function() {
+    ensureDefaultSubjectHeadRoles(false);
+    const titleEl = document.getElementById("newSubjHeadRoleTitleInput");
+    const subjsEl = document.getElementById("newSubjHeadRoleSubjectsInput");
+    const title = String(titleEl?.value || "").trim();
+    const subjects = parseSubjectsListString(subjsEl?.value || "");
+
+    if (!title) {
+        alert("请输入要新增的科主任职务名称（例如：华文主任）！");
+        titleEl?.focus();
+        return;
+    }
+    if (subjects.length === 0) {
+        alert("请输入该科主任职务涵盖的科目（例如：华文）！");
+        subjsEl?.focus();
+        return;
+    }
+    if ((state.subjectHeadRoles || []).some(r => r.title === title)) {
+        alert(`职务「${title}」已存在于列表中，您可直接在下方表格修改其涵盖科目！`);
+        titleEl?.focus();
+        return;
+    }
+
+    state.subjectHeadRoles.push({ title, subjects });
+    saveSubjectHeadRoles(false);
+    if (titleEl) titleEl.value = "";
+    if (subjsEl) subjsEl.value = "";
+
+    renderDataManageTab();
+    if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(true);
+    showToast(`✅ 已新增科主任职务「${title}」（涵盖：${subjects.join("、")}），已同步至教师职称选单！`);
+};
+
+window.updateSubjectHeadRoleSubjects = function(roleTitle, rawSubjectsStr) {
+    ensureDefaultSubjectHeadRoles(false);
+    const role = (state.subjectHeadRoles || []).find(r => r.title === roleTitle);
+    if (!role) return;
+    const subjects = parseSubjectsListString(rawSubjectsStr);
+    if (subjects.length === 0) {
+        alert("涵盖科目不能为空！");
+        renderSubjectHeadRolesManageTable();
+        return;
+    }
+    role.subjects = subjects;
+    saveSubjectHeadRoles(false);
+    renderDataManageTab();
+    if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(true);
+    showToast(`✅ 已更新「${roleTitle}」涵盖科目为：${subjects.join("、")}`);
+};
+
+window.deleteSubjectHeadRoleDefinition = function(roleTitle) {
+    ensureDefaultSubjectHeadRoles(false);
+    const assignedTeachers = Object.keys(state.teacherSubjectHead || {}).filter(t => state.teacherSubjectHead[t] === roleTitle);
+    const msg = assignedTeachers.length > 0
+        ? `目前有 ${assignedTeachers.length} 位老师（${assignedTeachers.join("、")}）被设为「${roleTitle}」。\n确定要删除此职务选项并一并取消其该项科主任职称吗？`
+        : `确定要从选单中删除科主任职务「${roleTitle}」吗？`;
+    if (!confirm(msg)) return;
+
+    state.subjectHeadRoles = (state.subjectHeadRoles || []).filter(r => r.title !== roleTitle);
+    assignedTeachers.forEach(t => { delete state.teacherSubjectHead[t]; });
+    saveSubjectHeadRoles(false);
+    if (assignedTeachers.length > 0) saveTeacherSubjectHead(false);
+    renderDataManageTab();
+    if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(true);
+    showToast(`🗑️ 已删除科主任职务选项：${roleTitle}`);
+};
+
+function getTeacherSubjectHeadTitle(teacherName) {
+    if (!teacherName || !state.teacherSubjectHead) return "";
+    const val = String(state.teacherSubjectHead[teacherName] || "").trim();
+    return val === "理科主任" ? "科学主任" : val;
+}
+
+function saveTeacherSubjectHead(skipSync) {
+    lastLocalSubjectHeadWriteAt = Date.now();
+    try { localStorage.setItem(STORAGE_KEY_TEACHER_SUBJECT_HEAD, JSON.stringify(state.teacherSubjectHead || {})); } catch (e) {}
+    if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_TEACHER_SUBJECT_HEAD, state.teacherSubjectHead || {});
+    if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
+    if (!skipSync && typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleLanSyncPush === "function") {
+        window.scheduleLanSyncPush();
+    }
+}
+
+window.updateTeacherSubjectHead = function(teacherName, rawTitle) {
+    if (!teacherName || !TEACHERS_DATA[teacherName]) return;
+    if (!state.teacherSubjectHead) state.teacherSubjectHead = {};
+    const clean = String(rawTitle || "").trim();
+    if (clean) {
+        state.teacherSubjectHead[teacherName] = clean;
+    } else {
+        delete state.teacherSubjectHead[teacherName];
+    }
+    saveTeacherSubjectHead(false);
+    renderDataManageTab();
+    if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(true);
+
+    if (clean) {
+        const info = getSubjectHeadDepartmentInfo(teacherName);
+        const cnt = info ? info.deptTeachers.length : 0;
+        const subjs = info && info.configuredSubjects.length > 0 ? info.configuredSubjects.join("、") : "对应学科";
+        showToast(`🎖️ 已设定【${teacherName}】为「${clean}」（涵盖：${subjs} · 共匹配 ${cnt} 位科任老师）`);
+    } else {
+        showToast(`ℹ️ 已取消【${teacherName}】的科主任职称设定`);
+    }
+};
+
+function isNonDepartmentDutySubject(subj) {
+    const s = String(subj || "").replace(/\s+/g, "");
+    if (!s) return true;
+    if (/^(晨读|周\/班\/操|周会\/班会|班会|周会|联课|联课活动|全校下课|初中下课|高中下课|休息|休息5分钟|休息10分钟)$/.test(s)) return true;
+    if (/(共备|备课|BEIKE|会议|备考|晨读\(班主任\))/i.test(s)) return true;
+    return false;
+}
+
+function doesSubjectMatchRoleSubjects(rawSubject, configuredSubjects) {
+    const cleanSubj = String(rawSubject || "").trim();
+    if (!cleanSubj || isNonDepartmentDutySubject(cleanSubj)) return false;
+
+    // Strip "(合)" / "( 合)" merge markers and spaces, e.g. "B M" -> "BM", "L I S A N" -> "LISAN", "数学( 合)" -> "数学"
+    const normSubj = cleanSubj
+        .replace(/[\(（]\s*合\s*[\)）]/g, "")
+        .replace(/\s+/g, "")
+        .toUpperCase();
+    if (!normSubj) return false;
+    const subjParts = normSubj.split(/[\/、,，&+]+/).filter(Boolean);
+
+    for (const cfg of (configuredSubjects || [])) {
+        const uCfg = String(cfg || "").replace(/\s+/g, "").toUpperCase();
+        if (!uCfg) continue;
+        // ASCII codes (BM, LISAN, MORAL, MATH, SCE, SEJ, BI, ORAL): strict exact token match so ORAL never matches MORAL and MATH never mixes with 数学
+        if (/^[A-Z0-9]+$/.test(uCfg)) {
+            if (normSubj === uCfg || subjParts.includes(uCfg)) return true;
+        } else {
+            if (normSubj === uCfg || subjParts.includes(uCfg)) return true;
+            if (uCfg === "高数" && normSubj.includes("高级数学")) return true;
+            if (uCfg === "商业" && (normSubj === "商概" || normSubj === "商业学")) return true;
+            if (uCfg === "电脑" && subjParts.includes("电")) return true;
+            if (uCfg === "体育" && subjParts.includes("体")) return true;
+            if (normSubj.includes(uCfg)) return true;
+        }
+    }
+    return false;
+}
+
+function findTeachersMatchingRoleSubjects(configuredSubjects) {
+    const matchedTeachers = [];
+    const allTeacherNames = Object.keys(TEACHERS_DATA || {}).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
+    allTeacherNames.forEach(tName => {
+        const t = TEACHERS_DATA[tName];
+        if (!t) return;
+        let hit = (t.subjects || []).some(s => doesSubjectMatchRoleSubjects(s, configuredSubjects));
+        if (!hit) {
+            for (let d = 1; d <= 5 && !hit; d++) {
+                const daySched = t.schedule?.[d] || {};
+                hit = Object.keys(daySched).some(pk => {
+                    const slot = daySched[pk];
+                    return Boolean(slot && !slot.isNonClassDuty && slot.subject && doesSubjectMatchRoleSubjects(slot.subject, configuredSubjects));
+                });
+            }
+        }
+        if (hit) matchedTeachers.push(tName);
+    });
+    return matchedTeachers;
+}
+
+function getSubjectHeadDepartmentInfo(headTeacherName) {
+    ensureDefaultSubjectHeadRoles(false);
+    const headTitle = getTeacherSubjectHeadTitle(headTeacherName);
+    if (!headTitle) return null;
+
+    const roleDef = (state.subjectHeadRoles || []).find(r => r.title === headTitle);
+    let configuredSubjects = roleDef && Array.isArray(roleDef.subjects) ? roleDef.subjects.slice() : [];
+    // Fallback for custom legacy title not yet in roleDef
+    if (configuredSubjects.length === 0) {
+        const fallbackCore = headTitle.replace(/学科主任|教研组长|科主任|主任/g, "").replace(/科$/, "").trim();
+        configuredSubjects = fallbackCore ? parseSubjectsListString(fallbackCore) : [];
+    }
+
+    const matchedSubjectsSet = new Set();
+    const deptTeachers = [];
+    const allTeacherNames = Object.keys(TEACHERS_DATA || {}).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"));
+
+    allTeacherNames.forEach(tName => {
+        const t = TEACHERS_DATA[tName];
+        if (!t) return;
+        let teachesDept = false;
+
+        (t.subjects || []).forEach(s => {
+            if (doesSubjectMatchRoleSubjects(s, configuredSubjects)) {
+                teachesDept = true;
+                matchedSubjectsSet.add(s);
+            }
+        });
+
+        for (let d = 1; d <= 5; d++) {
+            const daySched = t.schedule?.[d] || {};
+            Object.keys(daySched).forEach(pk => {
+                const slot = daySched[pk];
+                if (slot && !slot.isNonClassDuty && slot.subject && doesSubjectMatchRoleSubjects(slot.subject, configuredSubjects)) {
+                    teachesDept = true;
+                    matchedSubjectsSet.add(slot.subject);
+                }
+            });
+        }
+
+        if (teachesDept) {
+            deptTeachers.push(tName);
+        }
+    });
+
+    return {
+        headTitle,
+        configuredSubjects,
+        matchedSubjects: Array.from(matchedSubjectsSet),
+        deptTeachers
+    };
+}
 
 function saveClassSchedules(skipSync) {
     lastLocalClassScheduleWriteAt = Date.now();
@@ -19866,9 +20409,14 @@ window.handleClassScheduleUpload = async function(e) {
 window.switchTeacherPortalSubTab = function(targetPanelId) {
     const teacherName = getActivePortalTeacherName();
     const hrClasses = getHomeroomClassesOfTeacher(teacherName);
+    const subjHeadTitle = getTeacherSubjectHeadTitle(teacherName);
 
     // Strictly block non-form teachers from viewing class timetables
     if (targetPanelId === "tp-panel-class-timetable" && hrClasses.length === 0) {
+        targetPanelId = "tp-panel-apply";
+    }
+    // Strictly block non-subject-heads from viewing department timetables & observation panel
+    if (targetPanelId === "tp-panel-subject-head" && !subjHeadTitle) {
         targetPanelId = "tp-panel-apply";
     }
 
@@ -19882,6 +20430,383 @@ window.switchTeacherPortalSubTab = function(targetPanelId) {
     if (targetPanelId === "tp-panel-history") renderTeacherPortalHistory();
     if (targetPanelId === "tp-panel-schedule") renderTeacherPortalSchedule();
     if (targetPanelId === "tp-panel-class-timetable") renderTeacherPortalClassTimetable();
+    if (targetPanelId === "tp-panel-subject-head") renderTeacherPortalSubjectHead();
+};
+
+window.setTpSubjectHeadMode = function(mode, targetTeacherOpt) {
+    tpSubjHeadViewMode = mode === "single" ? "single" : "compare";
+    if (targetTeacherOpt) {
+        tpSubjHeadSelectedTeacher = targetTeacherOpt;
+    }
+    renderTeacherPortalSubjectHead();
+};
+
+window.onTpSubjHeadSelectTeacher = function(tName) {
+    tpSubjHeadSelectedTeacher = tName || "";
+    renderTeacherPortalSubjectHead();
+};
+
+window.renderTeacherPortalSubjectHead = function() {
+    const container = document.getElementById("tpSubjectHeadContainer");
+    if (!container) return;
+
+    const headTeacher = getActivePortalTeacherName();
+    const deptInfo = getSubjectHeadDepartmentInfo(headTeacher);
+
+    // Strict guard: non-subject-heads never see any department timetable content
+    if (!deptInfo) {
+        container.innerHTML = "";
+        return;
+    }
+
+    const esc = (s) => String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const escJs = (s) => String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
+    const { headTitle, configuredSubjects, deptTeachers } = deptInfo;
+    const otherTeachers = deptTeachers.filter(n => n !== headTeacher);
+    const compareCandidates = otherTeachers.length > 0 ? otherTeachers : deptTeachers;
+
+    if (!tpSubjHeadSelectedTeacher || !deptTeachers.includes(tpSubjHeadSelectedTeacher)) {
+        tpSubjHeadSelectedTeacher = compareCandidates[0] || "";
+    }
+
+    const templateRows = [
+        { type: "period", key: "晨读", label: "晨读", time: "8:00～8:20" },
+        { type: "period", key: "1", label: "第 1 节", time: "8:20～8:55" },
+        { type: "period", key: "2", label: "第 2 节", time: "8:55～9:30" },
+        { type: "period", key: "3", label: "第 3 节", time: "9:30～10:05" },
+        { type: "break", label: "全校下课 / Recess", time: "10:05～10:45" },
+        { type: "period", key: "4", label: "第 4 节", time: "10:45～11:20" },
+        { type: "period", key: "5", label: "第 5 节", time: "11:20～11:55" },
+        { type: "break", label: "休息5分钟 / 5-Min Break", time: "11:55～12:00" },
+        { type: "period", key: "6", label: "第 6 节", time: "12:00～12:35" },
+        { type: "period", key: "7", label: "第 7 节", time: "12:35～1:10" },
+        { type: "period", key: "初中下课", label: "第 8 节 (初中下课)", time: "1:10～1:45" },
+        { type: "period", key: "高中下课", label: "第 8 节 (高中下课)", time: "1:45～2:20" },
+        { type: "period", key: "9", label: "第 9 节", time: "2:20～2:55" },
+        { type: "period", key: "10", label: "第 10 节", time: "2:55～3:30" },
+        { type: "period", key: "11", label: "第 11 节", time: "3:30～4:05" },
+        { type: "break", label: "休息10分钟 / 10-Min Break", time: "4:05～4:15" },
+        { type: "period", key: "12", label: "第 12 节", time: "4:15～4:50" }
+    ];
+
+    const topSummaryBar = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border:1.5px solid #fcd34d; border-radius:12px; padding:12px 16px; margin-bottom:14px;">
+            <div>
+                <div style="font-size:15.5px; font-weight:800; color:#92400e;">
+                    🎖️ 您的科主任职务：${esc(headTitle)} &nbsp;|&nbsp; 涵盖科目：${esc(configuredSubjects.join("、") || "-")}
+                </div>
+                <div style="font-size:12.5px; color:#b45309; margin-top:3px;">
+                    本科共有 <strong>${deptTeachers.length}</strong> 位科任老师，请在下方<strong>个别点选指定老师</strong>查阅其课表或与您的课表做观课防冲堂比照。
+                </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm ${tpSubjHeadViewMode === "compare" ? "btn-primary" : "btn-outline-primary"}"
+                    style="font-weight:700;" onclick="setTpSubjectHeadMode('compare')">
+                    🔍 观课防冲堂比照 (主任 vs 所选老师)
+                </button>
+                <button type="button" class="btn btn-sm ${tpSubjHeadViewMode === "single" ? "btn-primary" : "btn-outline-primary"}"
+                    style="font-weight:700;" onclick="setTpSubjectHeadMode('single')">
+                    📅 单独查看所选老师课表
+                </button>
+            </div>
+        </div>
+    `;
+
+    if (deptTeachers.length === 0) {
+        container.innerHTML = topSummaryBar + `
+            <div style="text-align:center; padding:32px 16px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; color:#475569;">
+                <div style="font-size:30px; margin-bottom:8px;">📭</div>
+                <div style="font-weight:700; font-size:15px;">暂未在当前课表中找到任教「${esc(configuredSubjects.join("、"))}」的科任老师</div>
+                <div style="font-size:13px; margin-top:4px;">请确认教务处已上传全校教师课表，或在【教师设定】中核对该科主任职务的涵盖科目。</div>
+            </div>
+        `;
+        return;
+    }
+
+    const targetTeacher = tpSubjHeadSelectedTeacher;
+    const tdBase = "border:1px solid #cbd5e1; padding:7px 6px; text-align:center; vertical-align:middle;";
+
+    const teacherChipsHtml = deptTeachers.map(n => {
+        const isActive = n === targetTeacher;
+        const isSelf = n === headTeacher;
+        return `<button type="button" onclick="onTpSubjHeadSelectTeacher('${escJs(n)}')"
+            style="border:1.5px solid ${isActive ? "#2563eb" : "#cbd5e1"}; background:${isActive ? "#2563eb" : "#ffffff"}; color:${isActive ? "#ffffff" : "#334155"}; border-radius:999px; padding:5px 13px; font-size:12.5px; font-weight:700; cursor:pointer;">
+            ${esc(n)}${isSelf ? " (本人)" : ""}
+        </button>`;
+    }).join("");
+
+    const selectorCardHtml = `
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px; margin-bottom:14px;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                <label for="tpSubjHeadCompareSelect" style="font-size:13.5px; font-weight:800; color:#1e293b;">
+                    👩‍🏫 选择指定本科老师 / Select Department Teacher：
+                </label>
+                <select id="tpSubjHeadCompareSelect" class="form-select form-input-sm" style="width:auto; min-width:185px; font-weight:700;"
+                    onchange="onTpSubjHeadSelectTeacher(this.value)">
+                    ${deptTeachers.map(n => `<option value="${esc(n)}" ${n === targetTeacher ? "selected" : ""}>${esc(n)}${n === headTeacher ? " (您本人)" : ""}</option>`).join("")}
+                </select>
+                <span style="font-size:12px; color:#64748b;">（共 ${deptTeachers.length} 位可选，点选下方姓名亦可快速切换）</span>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">${teacherChipsHtml}</div>
+        </div>
+    `;
+
+    // SINGLE TEACHER TIMETABLE VIEW (Only the 1 selected teacher, NEVER listing all teachers at once!)
+    if (tpSubjHeadViewMode === "single") {
+        const tObj = TEACHERS_DATA[targetTeacher] || {};
+        const isSelf = targetTeacher === headTeacher;
+        const singleRowsHtml = templateRows.map(row => {
+            if (row.type === "break") {
+                return `<tr style="background:#f1f5f9;">
+                    <td style="${tdBase} font-weight:700; font-size:11.5px; color:#475569; white-space:nowrap;">${esc(row.time)}</td>
+                    <td colspan="5" style="${tdBase} font-weight:700; font-size:12.5px; color:#64748b; letter-spacing:3px;">${esc(row.label)}</td>
+                </tr>`;
+            }
+            const cells = [1, 2, 3, 4, 5].map(d => {
+                const sched = getTeacherBaseScheduleForDay(targetTeacher, d);
+                const slot = sched[row.key];
+                if (!slot) return `<td style="${tdBase} color:#cbd5e1;">—</td>`;
+                if (slot.isNonTeachingSlot || slot.isLockedNoCount) {
+                    return `<td style="${tdBase} background:#f8fafc; color:#64748b; font-size:12px;">${esc(slot.subject)}</td>`;
+                }
+                const isDeptSubj = doesSubjectMatchRoleSubjects(slot.subject, configuredSubjects);
+                const bg = isDeptSubj ? "#eff6ff" : "#ffffff";
+                const clsColor = isDeptSubj ? "#1d4ed8" : "#475569";
+                return `<td style="${tdBase} background:${bg};">
+                    <div style="font-weight:800; color:${clsColor}; font-size:13px;">${esc(slot.className || "")}</div>
+                    <div style="font-size:12px; color:#1e293b; font-weight:${isDeptSubj ? "700" : "400"};">${esc(slot.subject || "")}</div>
+                </td>`;
+            }).join("");
+            return `<tr>
+                <td style="${tdBase} background:#f8fafc; font-weight:700; white-space:nowrap; font-size:12.5px;">
+                    ${esc(row.label)}<div style="font-size:10.5px; color:#64748b; font-weight:400;">${esc(row.time)}</div>
+                </td>
+                ${cells}
+            </tr>`;
+        }).join("");
+
+        container.innerHTML = `
+            ${topSummaryBar}
+            ${selectorCardHtml}
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                <div style="font-size:15.5px; font-weight:800; color:#0f172a;">
+                    📅 👩‍🏫 ${esc(targetTeacher)} 老师的周课表 ${isSelf ? `<span class="badge badge-warning" style="font-size:11.5px;">您本人</span>` : ""}
+                    <span style="font-size:12.5px; color:#475569; font-weight:600; margin-left:8px;">
+                        任教科目：${esc((tObj.subjects || []).join(" / ") || "-")} · 原周节数：${esc(getTeacherBaseWeeklyTotal(targetTeacher))} 节
+                    </span>
+                </div>
+                ${!isSelf
+                    ? `<button type="button" class="btn btn-primary btn-sm" style="font-weight:700;" onclick="setTpSubjectHeadMode('compare', '${escJs(targetTeacher)}')">
+                        🔍 切换为与我的课表防冲堂比照
+                       </button>`
+                    : ""}
+            </div>
+            <div class="table-responsive">
+                <table style="width:100%; border-collapse:collapse; border:2px solid #1e293b; background:#fff; font-size:13px;">
+                    <thead>
+                        <tr style="background:#f8fafc;">
+                            <th style="${tdBase} width:125px;">节次 / 时间</th>
+                            <th style="${tdBase}">星期一 / Mon</th>
+                            <th style="${tdBase}">星期二 / Tue</th>
+                            <th style="${tdBase}">星期三 / Wed</th>
+                            <th style="${tdBase}">星期四 / Thu</th>
+                            <th style="${tdBase}">星期五 / Fri</th>
+                        </tr>
+                    </thead>
+                    <tbody>${singleRowsHtml}</tbody>
+                </table>
+            </div>
+        `;
+        return;
+    }
+
+    // DEFAULT MODE ('compare'): 1-on-1 Observation Comparison (Subject Head vs Selected Dept Teacher)
+    const dayLabelMap = { 1: "星期一", 2: "星期二", 3: "星期三", 4: "星期四", 5: "星期五" };
+
+    const headWeek = {};
+    const targetWeek = {};
+    for (let d = 1; d <= 5; d++) {
+        headWeek[d] = getTeacherBaseScheduleForDay(headTeacher, d) || {};
+        targetWeek[d] = targetTeacher ? (getTeacherBaseScheduleForDay(targetTeacher, d) || {}) : {};
+    }
+
+    const freeObsSlots = [];
+    const dutyObsSlots = [];
+    const conflictObsSlots = [];
+
+    templateRows.forEach(row => {
+        if (row.type !== "period") return;
+        for (let d = 1; d <= 5; d++) {
+            const tSlot = targetWeek[d][row.key];
+            if (!tSlot || tSlot.isNonTeachingSlot || tSlot.isLockedNoCount) continue;
+            if (!doesSubjectMatchRoleSubjects(tSlot.subject, configuredSubjects)) continue;
+
+            const hSlot = headWeek[d][row.key];
+            const entry = {
+                day: d,
+                dayName: dayLabelMap[d],
+                periodKey: row.key,
+                periodLabel: row.label,
+                time: row.time,
+                targetClass: tSlot.className || "",
+                targetSubj: tSlot.subject || "",
+                headSlot: hSlot || null
+            };
+
+            if (!hSlot) {
+                freeObsSlots.push(entry);
+            } else if (hSlot.isNonTeachingSlot || hSlot.isLockedNoCount) {
+                dutyObsSlots.push(entry);
+            } else {
+                conflictObsSlots.push(entry);
+            }
+        }
+    });
+
+    const summaryPillsFree = freeObsSlots.length > 0
+        ? freeObsSlots.map(s => `<span style="display:inline-block; background:#dcfce7; color:#166534; border:1px solid #86efac; border-radius:7px; padding:4px 10px; font-size:12.5px; font-weight:700; margin:3px 5px 3px 0;">
+            🟢 ${esc(s.dayName)} · ${esc(s.periodLabel)} (${esc(s.time)}) — <strong>${esc(s.targetClass)} ${esc(s.targetSubj)}</strong>（您空堂）
+          </span>`).join("")
+        : `<span style="font-size:12.5px; color:#64748b;">本周暂无完全空堂的无冲堂时段，可参考下方共备/会议时段协调。</span>`;
+
+    const summaryPillsDuty = dutyObsSlots.length > 0
+        ? `<div style="margin-top:8px;">
+            <div style="font-size:12.5px; font-weight:700; color:#92400e; margin-bottom:3px;">🟡 您有共备/会议（非进班正课，可酌情协调观课 · 共 ${dutyObsSlots.length} 节）：</div>
+            ${dutyObsSlots.map(s => `<span style="display:inline-block; background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:7px; padding:3px 9px; font-size:12px; font-weight:600; margin:2px 5px 2px 0;">
+                🟡 ${esc(s.dayName)} · ${esc(s.periodLabel)} — ${esc(s.targetClass)} ${esc(s.targetSubj)}（您：${esc(s.headSlot?.subject || "")}）
+            </span>`).join("")}
+           </div>`
+        : "";
+
+    const summaryPillsConflict = conflictObsSlots.length > 0
+        ? `<div style="margin-top:8px;">
+            <div style="font-size:12.5px; font-weight:700; color:#b91c1c; margin-bottom:3px;">🔴 冲堂时段（您同一节需进班上课/晨读，请避开 · 共 ${conflictObsSlots.length} 节）：</div>
+            ${conflictObsSlots.map(s => `<span style="display:inline-block; background:#fee2e2; color:#991b1b; border:1px solid #fecaca; border-radius:7px; padding:3px 9px; font-size:12px; margin:2px 5px 2px 0;">
+                🔴 ${esc(s.dayName)} · ${esc(s.periodLabel)} — ${esc(s.targetClass)} ${esc(s.targetSubj)}（冲堂：您上 ${esc(s.headSlot?.className || "")} ${esc(s.headSlot?.subject || "")}）
+            </span>`).join("")}
+           </div>`
+        : "";
+
+    const compareRowsHtml = templateRows.map(row => {
+        if (row.type === "break") {
+            return `<tr style="background:#f1f5f9;">
+                <td style="${tdBase} font-weight:700; font-size:11.5px; color:#475569; white-space:nowrap;">${esc(row.time)}</td>
+                <td colspan="5" style="${tdBase} font-weight:700; font-size:12.5px; color:#64748b; letter-spacing:3px;">${esc(row.label)}</td>
+            </tr>`;
+        }
+
+        const cellsHtml = [1, 2, 3, 4, 5].map(d => {
+            const tSlot = targetWeek[d][row.key];
+            const hSlot = headWeek[d][row.key];
+
+            const tIsTeaching = Boolean(tSlot && !tSlot.isNonTeachingSlot && !tSlot.isLockedNoCount);
+            const tIsDeptSubj = Boolean(tIsTeaching && doesSubjectMatchRoleSubjects(tSlot.subject, configuredSubjects));
+            const hIsTeaching = Boolean(hSlot && !hSlot.isNonTeachingSlot && !hSlot.isLockedNoCount);
+            const hIsDuty = Boolean(hSlot && (hSlot.isNonTeachingSlot || hSlot.isLockedNoCount));
+
+            let cellBg = "#ffffff";
+            let cellBorder = "1px solid #cbd5e1";
+            let statusPill = "";
+
+            if (targetTeacher !== headTeacher && tIsDeptSubj) {
+                if (!hSlot) {
+                    cellBg = "#ecfdf5";
+                    cellBorder = "2px solid #10b981";
+                    statusPill = `<div style="display:inline-block; background:#059669; color:#fff; font-size:11px; font-weight:800; padding:1px 7px; border-radius:999px; margin-bottom:4px;">🟢 可观课 · 无冲堂</div>`;
+                } else if (hIsDuty) {
+                    cellBg = "#fffbeb";
+                    cellBorder = "2px solid #f59e0b";
+                    statusPill = `<div style="display:inline-block; background:#d97706; color:#fff; font-size:11px; font-weight:800; padding:1px 7px; border-radius:999px; margin-bottom:4px;">🟡 您有共备/会议</div>`;
+                } else if (hIsTeaching) {
+                    cellBg = "#fef2f2";
+                    cellBorder = "2px solid #ef4444";
+                    statusPill = `<div style="display:inline-block; background:#dc2626; color:#fff; font-size:11px; font-weight:800; padding:1px 7px; border-radius:999px; margin-bottom:4px;">🔴 冲堂</div>`;
+                }
+            }
+
+            if (!tSlot && !hSlot) {
+                return `<td style="${tdBase} color:#cbd5e1;">—</td>`;
+            }
+
+            const targetLine = tSlot
+                ? `<div style="font-size:12px; color:#0f172a; padding:3px 5px; border-radius:5px; background:${tIsDeptSubj ? "rgba(37,99,235,0.10)" : "rgba(148,163,184,0.12)"};">
+                    <span style="font-size:11px; color:#475569;">👩‍🏫 ${esc(targetTeacher)}：</span>
+                    <strong style="color:${tIsDeptSubj ? "#1d4ed8" : "#334155"};">${esc(tSlot.className ? `${tSlot.className} ` : "")}${esc(tSlot.subject || "")}</strong>
+                   </div>`
+                : `<div style="font-size:11.5px; color:#94a3b8;">👩‍🏫 ${esc(targetTeacher)}：空堂</div>`;
+
+            const headLine = (targetTeacher === headTeacher)
+                ? ""
+                : (hSlot
+                    ? `<div style="font-size:11.5px; color:${hIsTeaching ? "#b91c1c" : "#64748b"}; margin-top:4px; padding-top:4px; border-top:1px dashed #cbd5e1;">
+                        <span>🎖️ 您(${esc(headTeacher)})：</span>
+                        <strong>${esc(hSlot.className ? `${hSlot.className} ` : "")}${esc(hSlot.subject || "")}</strong>
+                       </div>`
+                    : `<div style="font-size:11.5px; color:#059669; font-weight:700; margin-top:4px; padding-top:4px; border-top:1px dashed #cbd5e1;">🎖️ 您(${esc(headTeacher)})：空堂 ✓</div>`);
+
+            return `<td style="border:${cellBorder}; background:${cellBg}; padding:7px 6px; text-align:center; vertical-align:middle;">
+                ${statusPill}
+                ${targetLine}
+                ${headLine}
+            </td>`;
+        }).join("");
+
+        return `<tr>
+            <td style="${tdBase} background:#f8fafc; font-weight:700; white-space:nowrap; font-size:12.5px;">
+                ${esc(row.label)}<div style="font-size:10.5px; color:#64748b; font-weight:400;">${esc(row.time)}</div>
+            </td>
+            ${cellsHtml}
+        </tr>`;
+    }).join("");
+
+    container.innerHTML = `
+        ${topSummaryBar}
+        ${selectorCardHtml}`;
+    const compareBodyHtml = `
+        ${targetTeacher !== headTeacher ? `
+        <div style="background:#ffffff; border:1.5px solid #bbf7d0; border-left:5px solid #10b981; border-radius:12px; padding:12px 16px; margin-bottom:16px;">
+            <div style="font-size:14px; font-weight:800; color:#166534; margin-bottom:6px;">
+                ✅ 【${esc(headTeacher)} 主任】比照【${esc(targetTeacher)} 老师】本周可观课时段汇总（共 ${freeObsSlots.length} 节完全无冲堂）：
+            </div>
+            <div>${summaryPillsFree}</div>
+            ${summaryPillsDuty}
+            ${summaryPillsConflict}
+        </div>
+        ` : `
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:13px;">
+            ℹ️ 当前选择的是您本人（${esc(headTeacher)}）。请在上方点选其他科任老师，系统即会自动标出无冲堂的可观课节次！
+        </div>
+        `}
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+            <div style="font-size:15px; font-weight:800; color:#0f172a;">
+                📅 课表逐节比照：👩‍🏫 ${esc(targetTeacher)} 老师 &nbsp;vs&nbsp; 🎖️ ${esc(headTeacher)}（${esc(headTitle)}）
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; font-size:12px; font-weight:700;">
+                <span style="color:#059669;">🟢 绿框 = 可观课(您空堂)</span>
+                <span style="color:#d97706;">🟡 黄框 = 您有共备/会议</span>
+                <span style="color:#dc2626;">🔴 红框 = 冲堂(您有课)</span>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table style="width:100%; border-collapse:collapse; border:2px solid #1e293b; background:#ffffff; font-size:13px;">
+                <thead>
+                    <tr style="background:#f8fafc;">
+                        <th style="${tdBase} width:125px; color:#0f172a;">节次 / 时间</th>
+                        <th style="${tdBase} color:#0f172a;">星期一 / Mon</th>
+                        <th style="${tdBase} color:#0f172a;">星期二 / Tue</th>
+                        <th style="${tdBase} color:#0f172a;">星期三 / Wed</th>
+                        <th style="${tdBase} color:#0f172a;">星期四 / Thu</th>
+                        <th style="${tdBase} color:#0f172a;">星期五 / Fri</th>
+                    </tr>
+                </thead>
+                <tbody>${compareRowsHtml}</tbody>
+            </table>
+        </div>
+    `;
+    container.innerHTML += compareBodyHtml;
 };
 
 window.renderTeacherPortalClassTimetable = function(selectedClass) {
@@ -20064,6 +20989,35 @@ window.renderTeacherPortalAll = function(keepCurrentDraft) {
         }
         const clsContainer = document.getElementById("tpClassTimetableContainer");
         if (clsContainer) clsContainer.innerHTML = "";
+    }
+
+    const subjHeadTitle = getTeacherSubjectHeadTitle(teacherName);
+    const shBadge = document.getElementById("tpHeroSubjectHeadBadge");
+    if (shBadge) {
+        if (subjHeadTitle) {
+            shBadge.style.display = "inline-block";
+            shBadge.textContent = `🎖️ ${subjHeadTitle} (Subject Head)`;
+        } else {
+            shBadge.style.display = "none";
+        }
+    }
+
+    const subjHeadTabBtn = document.getElementById("tpNavBtnSubjectHead");
+    const subjHeadPanel = document.getElementById("tp-panel-subject-head");
+    if (subjHeadTitle) {
+        if (subjHeadTabBtn) subjHeadTabBtn.style.display = "flex";
+        renderTeacherPortalSubjectHead();
+    } else {
+        if (subjHeadTabBtn) {
+            subjHeadTabBtn.style.display = "none";
+            subjHeadTabBtn.classList.remove("active");
+        }
+        if (subjHeadPanel && subjHeadPanel.classList.contains("active")) {
+            subjHeadPanel.classList.remove("active");
+            switchTeacherPortalSubTab("tp-panel-apply");
+        }
+        const shContainer = document.getElementById("tpSubjectHeadContainer");
+        if (shContainer) shContainer.innerHTML = "";
     }
 
     const subjEl = document.getElementById("tpHeroSubjects");

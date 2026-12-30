@@ -2711,7 +2711,7 @@ body {
                 </button>
                 <div id="headerSystemVersionBadge" class="admin-only-nav" title="当前系统打包更新版本（日期 / 24小时制时间）" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(15, 23, 42, 0.35); border: 1px solid rgba(255, 255, 255, 0.28); color: #e0f2fe; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 8px; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">
                     <span>🕒 版本</span>
-                    <span id="headerSystemVersionText">2026/12/30 13:56</span>
+                    <span id="headerSystemVersionText">2026/12/30 14:01</span>
                 </div>
             </div>
         </div>
@@ -18246,7 +18246,10 @@ async function readChunkedCloudStringWithStatus(baseUrl) {
             if (parsed && parsed.__chunked && parsed.totalParts > 1) {
                 const restParts = [];
                 for (let i = 1; i < parsed.totalParts; i++) {
-                    const pr = await fetchCloudWithRetry(`${baseUrl}_part_${i}?t=${Date.now()}`, { cache: "no-store" }, 2).catch(() => null);
+                    const partUrl = parsed.gen
+                        ? `${baseUrl}_g_${parsed.gen}_p_${i}?t=${Date.now()}`
+                        : `${baseUrl}_part_${i}?t=${Date.now()}`;
+                    const pr = await fetchCloudWithRetry(partUrl, { cache: "no-store" }, 2).catch(() => null);
                     if (!pr || !pr.ok) {
                         console.warn(`Incomplete cloud shard read on part ${i}; aborting to prevent partial data.`);
                         return { status: "error", text: null };
@@ -18282,17 +18285,18 @@ async function writeChunkedCloudString(baseUrl, b64Body) {
             return Boolean(res && res.ok);
         }
 
-        // Write shards in small pairs with retry so textdb.dev never rate-limits 5+ shard uploads
+        // Write shards to immutable generation-versioned URLs so concurrent readers NEVER see torn shards!
         const chunks = [];
         for (let offset = 0; offset < b64Body.length; offset += CLOUD_CHUNK_MAX_CHARS) {
             chunks.push(b64Body.slice(offset, offset + CLOUD_CHUNK_MAX_CHARS));
         }
 
+        const genId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
         for (let i = 1; i < chunks.length; i += 2) {
             const batch = [];
             for (let j = i; j < Math.min(i + 2, chunks.length); j++) {
                 batch.push(
-                    fetchCloudWithRetry(`${baseUrl}_part_${j}`, {
+                    fetchCloudWithRetry(`${baseUrl}_g_${genId}_p_${j}`, {
                         method: "POST",
                         headers: { "Content-Type": "text/plain" },
                         body: chunks[j]
@@ -18308,6 +18312,7 @@ async function writeChunkedCloudString(baseUrl, b64Body) {
 
         const manifestJson = JSON.stringify({
             __chunked: true,
+            gen: genId,
             totalParts: chunks.length,
             part0: chunks[0],
             updatedAt: Date.now()
@@ -18927,6 +18932,23 @@ window.initLanSyncEngine = async function() {
     document.addEventListener("visibilitychange", () => {
         if (!document.hidden) triggerImmediateFastSync();
     });
+
+    // If this is a brand-new phone/browser and TEACHERS_DATA is still empty after initial pull,
+    // automatically retry every 2.5s (up to 6 times) so weak 4G connections still load all teachers smoothly!
+    if (Object.keys(TEACHERS_DATA || {}).length === 0) {
+        let rosterRetries = 0;
+        const rosterTimer = setInterval(async () => {
+            rosterRetries++;
+            if (Object.keys(TEACHERS_DATA || {}).length > 0 || rosterRetries >= 6) {
+                clearInterval(rosterTimer);
+                return;
+            }
+            await pullStateFromCloudServer(false, true);
+            if (typeof populateAuthAndPortalTeacherSelects === "function") {
+                populateAuthAndPortalTeacherSelects();
+            }
+        }, 2500);
+    }
 };
 
 window.openLanShareModal = async function() {
@@ -19299,10 +19321,19 @@ function populateAuthAndPortalTeacherSelects(filterKeyword) {
     const authSel = document.getElementById("authTeacherSelect");
     if (authSel) {
         const prev = authSel.value;
-        authSel.innerHTML = filtered.length === 0
-            ? `<option value="">-- 未找到匹配的老师姓名 / No Matching Teacher Found --</option>`
-            : `<option value="">-- 请选择您的姓名 / Select Your Name (共 ${filtered.length} 位 / Total ${filtered.length}) --</option>` +
+        if (filtered.length === 0) {
+            if (!kw && teacherNames.length === 0) {
+                const stillLoading = (typeof cloudInitialPullCompleted !== "undefined" && !cloudInitialPullCompleted);
+                authSel.innerHTML = stillLoading
+                    ? `<option value="">⏳ 正在从云端加载教师名单，请稍候... / Loading teacher list...</option>`
+                    : `<option value="">⚠️ 暂未加载到名单，请稍候重试或刷新网页 / Retrying cloud sync...</option>`;
+            } else {
+                authSel.innerHTML = `<option value="">-- 未找到匹配的老师姓名 / No Matching Teacher Found --</option>`;
+            }
+        } else {
+            authSel.innerHTML = `<option value="">-- 请选择您的姓名 / Select Your Name (共 ${filtered.length} 位 / Total ${filtered.length}) --</option>` +
               filtered.map(n => `<option value="${n}">${n}</option>`).join("");
+        }
         if (prev && filtered.includes(prev)) {
             authSel.value = prev;
         } else if (kw && filtered.length === 1) {

@@ -2671,7 +2671,7 @@ body {
                 </button>
                 <div id="headerSystemVersionBadge" class="admin-only-nav" title="当前系统打包更新版本（日期 / 24小时制时间）" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(15, 23, 42, 0.35); border: 1px solid rgba(255, 255, 255, 0.28); color: #e0f2fe; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 8px; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">
                     <span>🕒 版本</span>
-                    <span id="headerSystemVersionText">2026/12/30 13:29</span>
+                    <span id="headerSystemVersionText">2026/12/30 13:44</span>
                 </div>
             </div>
         </div>
@@ -4017,11 +4017,11 @@ body {
                         <table class="data-table" style="width:100%;">
                             <thead>
                                 <tr>
-                                    <th style="width:55px;">序号</th>
-                                    <th style="width:180px;">科主任职务名称</th>
-                                    <th>涵盖科目（可直接修改，多个科目用 、 或 , 分隔，失焦自动保存）</th>
-                                    <th style="width:150px;">匹配科任人数</th>
-                                    <th style="width:100px;">操作</th>
+                                    <th style="width:52px; text-align:center;">序号</th>
+                                    <th style="width:135px;">科主任职务名称</th>
+                                    <th style="width:270px;">涵盖科目（可直接修改，用 、 分隔）</th>
+                                    <th style="min-width:340px;">匹配科任教师（人数 / 姓名）</th>
+                                    <th style="width:92px; text-align:center;">操作</th>
                                 </tr>
                             </thead>
                             <tbody id="subjectHeadRolesTbody"></tbody>
@@ -19655,22 +19655,31 @@ window.renderSubjectHeadRolesManageTable = function() {
 
     tbody.innerHTML = roles.map((role, idx) => {
         const matchedTeachers = findTeachersMatchingRoleSubjects(role.subjects || []);
+        const namesHtml = matchedTeachers.length > 0
+            ? matchedTeachers.map(tName =>
+                `<span style="display:inline-flex; align-items:center; background:#f8fafc; color:#1e293b; border:1px solid #cbd5e1; border-radius:6px; padding:2px 8px; font-size:12px; font-weight:600; line-height:1.45; white-space:nowrap;">${esc(tName)}</span>`
+              ).join("")
+            : `<span style="font-size:12px; color:#94a3b8;">暂无匹配科任教师</span>`;
+
         return `
             <tr>
-                <td style="text-align:center; font-weight:700;">${idx + 1}</td>
-                <td><strong style="color:#92400e; font-size:13.5px;">🎖️ ${esc(role.title)}</strong></td>
-                <td>
-                    <input type="text" class="form-input form-input-sm" style="width:100%; min-width:220px;"
+                <td style="text-align:center; font-weight:700; vertical-align:middle;">${idx + 1}</td>
+                <td style="vertical-align:middle; white-space:nowrap;"><strong style="color:#92400e; font-size:13.5px;">🎖️ ${esc(role.title)}</strong></td>
+                <td style="vertical-align:middle;">
+                    <input type="text" class="form-input form-input-sm" style="width:100%; min-width:210px;"
                         value="${esc((role.subjects || []).join("、"))}"
                         placeholder="输入涵盖科目，用 、 或 , 分隔"
                         onchange="updateSubjectHeadRoleSubjects('${escJs(role.title)}', this.value)">
                 </td>
-                <td>
-                    <span class="badge ${matchedTeachers.length > 0 ? "badge-success" : "badge-secondary"}" style="font-size:12px;">
-                        匹配 ${matchedTeachers.length} 位科任
-                    </span>
+                <td style="vertical-align:middle;">
+                    <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px; padding:2px 0;">
+                        <span class="badge ${matchedTeachers.length > 0 ? "badge-success" : "badge-secondary"}" style="font-size:11.5px; padding:3px 8px; white-space:nowrap; margin-right:3px;">
+                            共 ${matchedTeachers.length} 位
+                        </span>
+                        ${namesHtml}
+                    </div>
                 </td>
-                <td>
+                <td style="text-align:center; vertical-align:middle;">
                     <button type="button" class="btn-icon-danger" title="删除此科主任职务选项"
                         onclick="deleteSubjectHeadRoleDefinition('${escJs(role.title)}')">🗑️ 删除</button>
                 </td>

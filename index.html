@@ -2556,6 +2556,46 @@ body {
     }
 }
 
+/* Teacher Roster Table Compact & Balanced Layout */
+.teacher-roster-table {
+    font-size: 13px;
+}
+
+.teacher-roster-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+    padding: 9px 7px;
+    border-bottom: 2px solid #cbd5e1;
+    white-space: nowrap;
+    line-height: 1.3;
+    font-size: 12.5px;
+}
+
+.teacher-roster-table tbody td {
+    padding: 8px 7px;
+    vertical-align: middle;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.teacher-roster-table tbody tr:nth-child(even) {
+    background-color: #fafcff;
+}
+
+.teacher-roster-table tbody tr:hover {
+    background-color: #f0f7ff;
+}
+
+.teacher-roster-table .form-input-sm,
+.teacher-roster-table .form-select.form-input-sm {
+    padding: 4px 7px;
+    font-size: 12.5px;
+    min-height: 30px;
+}
+
 
 
 
@@ -2671,7 +2711,7 @@ body {
                 </button>
                 <div id="headerSystemVersionBadge" class="admin-only-nav" title="当前系统打包更新版本（日期 / 24小时制时间）" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(15, 23, 42, 0.35); border: 1px solid rgba(255, 255, 255, 0.28); color: #e0f2fe; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 8px; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;">
                     <span>🕒 版本</span>
-                    <span id="headerSystemVersionText">2026/12/30 13:44</span>
+                    <span id="headerSystemVersionText">2026/12/30 13:56</span>
                 </div>
             </div>
         </div>
@@ -4039,21 +4079,21 @@ body {
                         <input type="text" id="settingsTeacherSearchInput" class="form-input form-input-sm" style="width:265px;" placeholder="🔍 搜索老师姓名、科目、科主任职称或 Email...">
                     </div>
                 </div>
-                <div class="table-responsive">
-                    <table class="data-table">
+                <div class="table-responsive" style="max-height: 70vh; overflow-y: auto;">
+                    <table id="teacherLimitsTable" class="data-table teacher-roster-table">
                         <thead>
                             <tr>
-                                <th style="width:45px;">序号</th>
-                                <th>老师姓名 (可直接修改)</th>
-                                <th>任教科目 (可直接修改)</th>
-                                <th style="min-width:150px;">🎖️ 科主任职称 (选填)</th>
-                                <th style="min-width:195px;">🙋 代课资格 &amp; 职务性质</th>
-                                <th>原课表每周节数</th>
-                                <th>每周课节顶限 (可单独修改)</th>
-                                <th>每周可免超节代课额度</th>
-                                <th style="min-width:170px;">🔑 个人登录密码</th>
-                                <th style="min-width:200px;">📧 老师 Email 邮箱 (输入自动保存)</th>
-                                <th style="width:160px;">操作 (排课表 / 删减老师)</th>
+                                <th style="width:44px; text-align:center;">序号</th>
+                                <th style="width:118px;">老师姓名</th>
+                                <th style="width:128px;">任教科目</th>
+                                <th style="width:132px;">🎖️ 科主任职称</th>
+                                <th style="min-width:205px;">🙋 代课资格 &amp; 职务性质</th>
+                                <th style="width:76px; text-align:center;">原周节数</th>
+                                <th style="width:82px; text-align:center;">每周顶限</th>
+                                <th style="width:112px; text-align:center;">免超节额度</th>
+                                <th style="width:148px;">🔑 个人登录密码</th>
+                                <th style="width:175px;">📧 Email 邮箱</th>
+                                <th style="width:88px; text-align:center;">操作</th>
                             </tr>
                         </thead>
                         <tbody id="teacherLimitsTbody"></tbody>
@@ -12211,59 +12251,59 @@ function renderDataManageTab() {
         const headDeptInfo = headTitleVal && typeof getSubjectHeadDepartmentInfo === "function" ? getSubjectHeadDepartmentInfo(name) : null;
 
         return `
-            <tr style="${noSub ? 'background:#fffafa;' : ''}">
-                <td>${idx + 1}</td>
+            <tr style="${noSub ? 'background:#fff5f5;' : ''}">
+                <td style="text-align:center; font-weight:700; color:#64748b;">${idx + 1}</td>
                 <td>
-                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                        <input type="text" class="form-input form-input-sm" style="width:110px; font-weight:700;"
+                    <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+                        <input type="text" class="form-input form-input-sm" style="width:106px; font-weight:700;"
                             value="${name}" title="直接修改老师姓名并按回车或点击空白处即可自动保存"
                             onchange="renameTeacherInSystem('${name}', this.value)">
-                        ${noSub ? `<span class="badge badge-danger" style="background:#ef4444; color:#fff; font-size:11px;">🚫 不可代课</span>` : ''}
+                        ${noSub ? `<span class="badge badge-danger" style="background:#ef4444; color:#fff; font-size:10.5px; padding:1px 6px;">🚫 不可代课</span>` : ''}
                     </div>
                 </td>
                 <td>
-                    <input type="text" class="form-input form-input-sm" style="width:130px;"
+                    <input type="text" class="form-input form-input-sm" style="width:118px;"
                         value="${t.subjects.join("/")}" placeholder="如：华文/历史"
                         onchange="updateTeacherSubjects('${name}', this.value)">
                 </td>
                 <td>
                     <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
                         <select class="form-select form-input-sm"
-                            style="width:140px; font-weight:${headTitleVal ? '700' : '400'}; border-color:${headTitleVal ? '#f59e0b' : '#cbd5e1'}; background:${headTitleVal ? '#fffbeb' : '#ffffff'}; color:${headTitleVal ? '#92400e' : '#0f172a'};"
+                            style="width:124px; font-weight:${headTitleVal ? '700' : '400'}; border-color:${headTitleVal ? '#f59e0b' : '#cbd5e1'}; background:${headTitleVal ? '#fffbeb' : '#ffffff'}; color:${headTitleVal ? '#92400e' : '#0f172a'};"
                             title="选择科主任职称后，该老师登录后即可按科目个别点选科任老师课表并进行观课防冲堂比照"
                             onchange="updateTeacherSubjectHead('${name}', this.value)">
                             ${typeof buildSubjectHeadOptionsHtml === "function" ? buildSubjectHeadOptionsHtml(headTitleVal) : `<option value="">-- 无 --</option>`}
                         </select>
                         ${headTitleVal && headDeptInfo
-                            ? `<span style="font-size:11px; font-weight:700; color:#b45309; background:#fef3c7; border:1px solid #fde68a; border-radius:5px; padding:1px 6px;">🎖️ 管辖 ${headDeptInfo.deptTeachers.length} 位科任</span>`
+                            ? `<span style="font-size:10.5px; font-weight:700; color:#b45309; background:#fef3c7; border:1px solid #fde68a; border-radius:5px; padding:1px 6px; white-space:nowrap;">🎖️ 管辖 ${headDeptInfo.deptTeachers.length} 位科任</span>`
                             : ""}
                     </div>
                 </td>
                 <td>
-                    <div style="display:flex; flex-direction:column; gap:5px; align-items:flex-start;">
-                        <div style="display:inline-flex; align-items:center; gap:10px; background:${noSub ? '#fef2f2' : '#f0fdf4'}; border:1px solid ${noSub ? '#fecaca' : '#bbf7d0'}; padding:4px 10px; border-radius:8px;">
-                            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#059669; margin:0;">
+                    <div style="display:flex; flex-direction:column; gap:4px; align-items:stretch;">
+                        <div style="display:flex; align-items:center; gap:10px; background:${noSub ? '#fef2f2' : '#f0fdf4'}; border:1px solid ${noSub ? '#fecaca' : '#bbf7d0'}; padding:3px 8px; border-radius:6px;">
+                            <label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-size:12px; font-weight:700; color:#059669; margin:0; white-space:nowrap;">
                                 <input type="checkbox" ${!noSub ? 'checked' : ''} onchange="setTeacherSubEligibility('${name}', true)">
                                 可代课
                             </label>
-                            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#dc2626; margin:0;">
+                            <label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-size:12px; font-weight:700; color:#dc2626; margin:0; white-space:nowrap;">
                                 <input type="checkbox" ${noSub ? 'checked' : ''} onchange="setTeacherSubEligibility('${name}', false)">
                                 不可代课
                             </label>
                         </div>
-                        <div style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; background:${isPartTime ? '#fffbeb' : '#eff6ff'}; border:1px solid ${isPartTime ? (empInfo.ratePerPeriod > 0 ? '#fcd34d' : '#ef4444') : '#bfdbfe'}; padding:4px 10px; border-radius:8px;">
-                            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#1d4ed8; margin:0;">
+                        <div style="display:flex; align-items:center; gap:7px; flex-wrap:nowrap; background:${isPartTime ? '#fffbeb' : '#eff6ff'}; border:1px solid ${isPartTime ? (empInfo.ratePerPeriod > 0 ? '#fcd34d' : '#ef4444') : '#bfdbfe'}; padding:3px 8px; border-radius:6px;">
+                            <label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-size:12px; font-weight:700; color:#1d4ed8; margin:0; white-space:nowrap;">
                                 <input type="checkbox" ${!isPartTime ? 'checked' : ''} onchange="setTeacherEmploymentType('${name}', 'full_time')">
                                 正职
                             </label>
-                            <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer; font-size:12.5px; font-weight:700; color:#b45309; margin:0;">
+                            <label style="display:inline-flex; align-items:center; gap:3px; cursor:pointer; font-size:12px; font-weight:700; color:#b45309; margin:0; white-space:nowrap;">
                                 <input type="checkbox" ${isPartTime ? 'checked' : ''} onchange="setTeacherEmploymentType('${name}', 'part_time')">
                                 兼职
                             </label>
-                            <span style="display:inline-flex; align-items:center; gap:3px; font-size:12px; opacity:${isPartTime ? '1' : '0.45'};">
+                            <span style="display:inline-flex; align-items:center; gap:2px; font-size:11.5px; margin-left:auto; opacity:${isPartTime ? '1' : '0.45'}; white-space:nowrap;">
                                 <span style="color:#b45309; font-weight:700;">RM</span>
                                 <input type="number" id="partRateInput_${encodeURIComponent(name)}" class="form-input form-input-sm"
-                                    style="width:68px; font-weight:700; border-color:${isPartTime ? (empInfo.ratePerPeriod > 0 ? '#f59e0b' : '#ef4444') : '#cbd5e1'}; background:${isPartTime ? '#ffffff' : '#f8fafc'}; padding:2px 6px;"
+                                    style="width:54px; font-weight:700; border-color:${isPartTime ? (empInfo.ratePerPeriod > 0 ? '#f59e0b' : '#ef4444') : '#cbd5e1'}; background:${isPartTime ? '#ffffff' : '#f8fafc'}; padding:2px 4px; min-height:24px;"
                                     value="${isPartTime && empInfo.ratePerPeriod > 0 ? empInfo.ratePerPeriod : ''}"
                                     placeholder="${isPartTime ? '必填*' : '津贴'}" min="0.01" step="0.5"
                                     ${isPartTime ? 'required' : 'disabled'}
@@ -12273,50 +12313,58 @@ function renderDataManageTab() {
                         </div>
                     </div>
                 </td>
-                <td>
-                    <input type="number" class="form-input form-input-sm" style="width:72px; font-weight:700;"
-                        value="${t.weeklyTotal}" min="0" max="60"
-                        onchange="updateTeacherBaseWeekly('${name}', this.value)">
-                    <span class="text-muted text-sm">节${t.extraHomeroomPeriods > 0 ? ` (${t.periodFormula})` : ''}</span>
+                <td style="text-align:center;">
+                    <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
+                        <input type="number" class="form-input form-input-sm" style="width:58px; font-weight:700; text-align:center;"
+                            value="${t.weeklyTotal}" min="0" max="60"
+                            onchange="updateTeacherBaseWeekly('${name}', this.value)">
+                        <span class="text-muted" style="font-size:11px; white-space:nowrap;">节${t.extraHomeroomPeriods > 0 ? ` (${t.periodFormula})` : ''}</span>
+                    </div>
                 </td>
-                <td>
-                    <input type="number" class="form-input form-input-sm" style="width:82px; font-weight:700;"
-                        value="${limitVal}" min="0" max="60"
-                        onchange="updateSingleTeacherLimit('${name}', this.value)">
-                    ${isCustom ? `<span class="tag tag-subj" style="margin-left:4px;">已定制</span>` : `<span class="text-muted text-sm" style="margin-left:4px;">默认</span>`}
+                <td style="text-align:center;">
+                    <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
+                        <input type="number" class="form-input form-input-sm" style="width:58px; font-weight:700; text-align:center;"
+                            value="${limitVal}" min="0" max="60"
+                            onchange="updateSingleTeacherLimit('${name}', this.value)">
+                        ${isCustom
+                            ? `<span class="tag tag-subj" style="font-size:10.5px; padding:0 5px;">已定制</span>`
+                            : `<span class="text-muted" style="font-size:11px;">默认</span>`}
+                    </div>
                 </td>
-                <td>
+                <td style="text-align:center;">
                     ${noSub
-                        ? `<span class="tag tag-warn" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca;">🚫 兼职 / 不安排代课</span>`
+                        ? `<span class="tag tag-warn" style="display:inline-block; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-size:11.5px; line-height:1.3; padding:3px 6px;">🚫 兼职<br>不排代课</span>`
                         : (diff > 0
-                            ? `<span class="tag tag-ok">还可代 ${diff} 节不超节</span>`
-                            : `<span class="tag tag-warn">已满顶限 (再代课即超节 +RM4/节)</span>`)}
+                            ? `<span class="tag tag-ok" style="display:inline-block; font-size:11.5px; line-height:1.3; padding:3px 6px;">还可代 <strong>${diff}</strong> 节<br>不超节</span>`
+                            : `<span class="tag tag-warn" style="display:inline-block; font-size:11.5px; line-height:1.3; padding:3px 6px;">已满顶限<br>+RM4/节</span>`)}
                 </td>
                 <td>
-                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">
-                        <input type="password" class="form-input form-input-sm" style="width:95px; font-family:monospace; font-weight:700;"
-                            value="${pwdVal}" title="直接修改 ${name} 老师的个人登录密码（默认隐藏，点击右侧显示需验证密码）"
-                            onchange="updateSingleTeacherPassword('${name}', this.value)">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" style="padding:2px 6px; font-size:11px; white-space:nowrap;"
-                            onclick="toggleMaskedPasswordReveal(this, '查看【${name}】老师的个人登录密码')" title="点击验证密码后显示">👁️ 显示</button>
+                    <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-start;">
+                        <div style="display:flex; align-items:center; gap:4px; flex-wrap:nowrap;">
+                            <input type="password" class="form-input form-input-sm" style="width:82px; font-family:monospace; font-weight:700;"
+                                value="${pwdVal}" title="直接修改 ${name} 老师的个人登录密码（默认隐藏，点击右侧显示需验证密码）"
+                                onchange="updateSingleTeacherPassword('${name}', this.value)">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" style="padding:2px 6px; font-size:11px; white-space:nowrap; min-height:26px;"
+                                onclick="toggleMaskedPasswordReveal(this, '查看【${name}】老师的个人登录密码')" title="点击验证密码后显示">👁️ 显示</button>
+                        </div>
                         ${isCustomPwd
-                            ? `<button type="button" class="btn btn-outline-secondary btn-sm" style="padding:2px 6px; font-size:11px; white-space:nowrap;" onclick="resetSingleTeacherPassword('${name}')" title="重置密码（需验证密码）">重置</button>`
+                            ? `<button type="button" class="btn btn-outline-secondary btn-sm" style="padding:1px 7px; font-size:10.5px; white-space:nowrap; min-height:22px;" onclick="resetSingleTeacherPassword('${name}')" title="重置密码（需验证密码）">↩️ 重置密码</button>`
                             : ""}
                     </div>
                 </td>
                 <td>
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <input type="email" class="form-input form-input-sm" style="width:190px;"
-                            placeholder="输入 ${name} 的 Email..."
+                    <div style="display:flex; align-items:center; gap:4px; flex-wrap:nowrap;">
+                        <input type="email" class="form-input form-input-sm" style="width:142px;"
+                            placeholder="Email..."
                             value="${emailVal}"
                             onchange="updateSingleTeacherEmail('${name}', this.value)">
-                        ${emailVal ? `<span class="tag tag-ok">✓</span>` : `<span class="text-muted text-sm">未设</span>`}
+                        ${emailVal ? `<span class="tag tag-ok" style="padding:1px 5px; font-size:11px;">✓</span>` : `<span class="text-muted" style="font-size:11px; white-space:nowrap;">未设</span>`}
                     </div>
                 </td>
-                <td>
-                    <div style="display:flex; gap:6px; align-items:center;">
-                        <button class="btn btn-outline-primary btn-sm" onclick="jumpToTimetableForTeacher('${name}')" title="查看或编修该老师的周课表">📅 排课表</button>
-                        <button class="btn-icon-danger" onclick="deleteTeacherFromSystem('${name}')" title="从系统中删减该老师">🗑️ 删减</button>
+                <td style="text-align:center;">
+                    <div style="display:flex; flex-direction:column; gap:4px; align-items:center;">
+                        <button class="btn btn-outline-primary btn-sm" style="width:74px; padding:3px 6px; font-size:11.5px; justify-content:center;" onclick="jumpToTimetableForTeacher('${name}')" title="查看或编修该老师的周课表">📅 排课表</button>
+                        <button class="btn-icon-danger" style="width:74px; padding:3px 6px; font-size:11.5px; justify-content:center;" onclick="deleteTeacherFromSystem('${name}')" title="从系统中删减该老师">🗑️ 删减</button>
                     </div>
                 </td>
             </tr>
@@ -17581,6 +17629,8 @@ const ZERO_CONFIG_CLOUD_KEY = "school_sub_frankyheng85_heng_cloud_v1";
 const ZERO_CONFIG_CLOUD_URL = `https://textdb.dev/api/data/${ZERO_CONFIG_CLOUD_KEY}`;
 const ZERO_CONFIG_LEAVE_APPS_KEY = "school_sub_frankyheng85_heng_leave_apps_fast_v1";
 const ZERO_CONFIG_LEAVE_APPS_URL = `https://textdb.dev/api/data/${ZERO_CONFIG_LEAVE_APPS_KEY}`;
+const ZERO_CONFIG_SUBJ_HEAD_KEY = "school_sub_frankyheng85_heng_subjhead_fast_v1";
+const ZERO_CONFIG_SUBJ_HEAD_URL = `https://textdb.dev/api/data/${ZERO_CONFIG_SUBJ_HEAD_KEY}`;
 
 let cloudSyncTimer = null;
 let cloudPollInterval = null;
@@ -17920,8 +17970,9 @@ function mergeAndApplyCloudPayloadToLocal(serverData, silent) {
             const srvKeys = Object.keys(serverData.teacherSubjectHead);
             const locKeys = Object.keys(state.teacherSubjectHead || {});
             const srvAdminTs = serverData.adminUpdatedAt || serverData.updatedAt || 0;
-            if (!recentlyEditedSubjHead && (shouldApplyAdminState || srvAdminTs >= lastLocalAdminWriteTimestamp || (locKeys.length === 0 && srvKeys.length > 0))) {
-                state.teacherSubjectHead = serverData.teacherSubjectHead;
+            // NEVER let an empty {} from main cloud overwrite local configured Subject Head assignments!
+            if (!recentlyEditedSubjHead && srvKeys.length > 0 && (shouldApplyAdminState || srvAdminTs >= lastLocalAdminWriteTimestamp || locKeys.length === 0)) {
+                state.teacherSubjectHead = { ...(state.teacherSubjectHead || {}), ...serverData.teacherSubjectHead };
                 try { localStorage.setItem(STORAGE_KEY_TEACHER_SUBJECT_HEAD, JSON.stringify(state.teacherSubjectHead)); } catch (e) {}
                 idbSaveKey(STORAGE_KEY_TEACHER_SUBJECT_HEAD, state.teacherSubjectHead);
             }
@@ -18602,10 +18653,101 @@ window.scheduleLanSyncPush = function() {
     }, 350);
 };
 
+// ============================================================================
+// DEDICATED FAST-LANE CLOUD CHANNEL FOR SUBJECT HEAD ROLES & ASSIGNMENTS (~2 KB)
+// Single-request atomic write so Subject Head settings NEVER get wiped by 5-shard main DB!
+// ============================================================================
+let fastSubjHeadSyncInProgress = false;
+let fastSubjHeadPushTimer = null;
+
+window.pushSubjHeadFastChannel = async function() {
+    if (fastSubjHeadSyncInProgress) return false;
+    fastSubjHeadSyncInProgress = true;
+    try {
+        const payload = {
+            hasSubjHeadData: true,
+            updatedAt: Date.now(),
+            teacherSubjectHead: state.teacherSubjectHead || {},
+            subjectHeadRoles: Array.isArray(state.subjectHeadRoles) ? state.subjectHeadRoles : []
+        };
+        const b64Body = utf8ToBase64(JSON.stringify(payload));
+        const ok = await writeChunkedCloudString(ZERO_CONFIG_SUBJ_HEAD_URL, b64Body);
+        return ok;
+    } catch (e) {
+        return false;
+    } finally {
+        fastSubjHeadSyncInProgress = false;
+    }
+};
+
+window.scheduleSubjHeadFastPush = function() {
+    if (fastSubjHeadPushTimer) clearTimeout(fastSubjHeadPushTimer);
+    fastSubjHeadPushTimer = setTimeout(() => {
+        window.pushSubjHeadFastChannel();
+    }, 200);
+};
+
+window.pullSubjHeadFastChannel = async function() {
+    try {
+        const readRes = await readChunkedCloudStringWithStatus(ZERO_CONFIG_SUBJ_HEAD_URL);
+        if (readRes.status === "ok" && readRes.text) {
+            const rawText = readRes.text;
+            const remote = rawText.startsWith("{") ? JSON.parse(rawText) : JSON.parse(base64ToUtf8(rawText));
+            if (remote && typeof remote === "object") {
+                const recentlyEdited = (Date.now() - Math.max(lastLocalSubjectHeadWriteAt || 0, lastLocalSubjectHeadRolesWriteAt || 0)) < 8000;
+                if (recentlyEdited) return true;
+
+                let changed = false;
+                const remoteMap = remote.teacherSubjectHead;
+                if (remoteMap && typeof remoteMap === "object" && Object.keys(remoteMap).length > 0) {
+                    const prevStr = JSON.stringify(state.teacherSubjectHead || {});
+                    const nextStr = JSON.stringify(remoteMap);
+                    if (prevStr !== nextStr) {
+                        state.teacherSubjectHead = remoteMap;
+                        try { localStorage.setItem(STORAGE_KEY_TEACHER_SUBJECT_HEAD, nextStr); } catch (e) {}
+                        idbSaveKey(STORAGE_KEY_TEACHER_SUBJECT_HEAD, state.teacherSubjectHead);
+                        changed = true;
+                    }
+                } else if (Object.keys(state.teacherSubjectHead || {}).length > 0) {
+                    // Local has configured Subject Heads while remote fast channel is empty -> seed remote!
+                    await window.pushSubjHeadFastChannel();
+                }
+
+                if (Array.isArray(remote.subjectHeadRoles) && remote.subjectHeadRoles.length > 0) {
+                    const prevRolesStr = JSON.stringify(state.subjectHeadRoles || []);
+                    const nextRolesStr = JSON.stringify(remote.subjectHeadRoles);
+                    if (prevRolesStr !== nextRolesStr) {
+                        state.subjectHeadRoles = remote.subjectHeadRoles;
+                        if (typeof ensureDefaultSubjectHeadRoles === "function") ensureDefaultSubjectHeadRoles(false);
+                        try { localStorage.setItem(STORAGE_KEY_SUBJECT_HEAD_ROLES, JSON.stringify(state.subjectHeadRoles)); } catch (e) {}
+                        idbSaveKey(STORAGE_KEY_SUBJECT_HEAD_ROLES, state.subjectHeadRoles);
+                        changed = true;
+                    }
+                }
+
+                if (changed) {
+                    if (typeof renderDataManageTab === "function") renderDataManageTab();
+                    if (typeof renderTeacherPortalAll === "function") renderTeacherPortalAll(true);
+                }
+                return true;
+            }
+        } else if (readRes.status === "empty") {
+            if (Object.keys(state.teacherSubjectHead || {}).length > 0) {
+                await window.pushSubjHeadFastChannel();
+            }
+            return true;
+        }
+        return false;
+    } catch (e) {
+        return false;
+    }
+};
+
 async function pullStateFromCloudServer(isInitial, silent) {
     try {
-        // 1. Always pull fast-lane leave applications channel (~2-15KB single request, never blocked by 5-shard main DB!)
+        // 1. Always pull lightweight fast-lane channels first (~2-15KB single requests)
         const fastOk = await window.pullLeaveAppsFastChannel(!isInitial);
+        await window.pullSubjHeadFastChannel();
 
         // 2. Pull main 5-shard cloud state
         const cloudRes = await fetchZeroConfigCloudStateWithStatus();
@@ -18742,8 +18884,9 @@ function startCloudPollTimer() {
         cloudPollInterval = setTimeout(async () => {
             if (!document.hidden) {
                 cloudPollTickCount++;
-                // 1. Always pull lightweight fast-lane leave applications (~2-15KB), NEVER blocked by hasPendingLocalAdminWrite!
+                // 1. Always pull lightweight fast-lane channels (~2-15KB), NEVER blocked by hasPendingLocalAdminWrite!
                 await window.pullLeaveAppsFastChannel(true);
+                await window.pullSubjHeadFastChannel();
 
                 // 2. Flush any stuck pending local admin write so polling never freezes
                 if (hasPendingLocalAdminWrite && !cloudSyncInProgress && !cloudSyncTimer) {
@@ -19610,6 +19753,9 @@ function saveSubjectHeadRoles(skipSync) {
     lastLocalSubjectHeadRolesWriteAt = Date.now();
     try { localStorage.setItem(STORAGE_KEY_SUBJECT_HEAD_ROLES, JSON.stringify(state.subjectHeadRoles || [])); } catch (e) {}
     if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_SUBJECT_HEAD_ROLES, state.subjectHeadRoles || []);
+    if (!skipSync && typeof window.scheduleSubjHeadFastPush === "function") {
+        window.scheduleSubjHeadFastPush();
+    }
     if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
     if (!skipSync && typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleLanSyncPush === "function") {
         window.scheduleLanSyncPush();
@@ -19765,6 +19911,9 @@ function saveTeacherSubjectHead(skipSync) {
     lastLocalSubjectHeadWriteAt = Date.now();
     try { localStorage.setItem(STORAGE_KEY_TEACHER_SUBJECT_HEAD, JSON.stringify(state.teacherSubjectHead || {})); } catch (e) {}
     if (typeof idbSaveKey === "function") idbSaveKey(STORAGE_KEY_TEACHER_SUBJECT_HEAD, state.teacherSubjectHead || {});
+    if (!skipSync && typeof window.scheduleSubjHeadFastPush === "function") {
+        window.scheduleSubjHeadFastPush();
+    }
     if (typeof touchAdminWriteTimestamp === "function") touchAdminWriteTimestamp();
     if (!skipSync && typeof cloudInitialPullCompleted !== "undefined" && cloudInitialPullCompleted && typeof window.scheduleLanSyncPush === "function") {
         window.scheduleLanSyncPush();
